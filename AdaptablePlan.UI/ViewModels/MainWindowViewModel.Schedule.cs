@@ -98,7 +98,11 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(CustomConflictText));
     }
 
-    partial void OnStartWeekOnMondayChanged(bool value) => RegenerateSchedule();
+    partial void OnStartWeekOnMondayChanged(bool value)
+    {
+        RegenerateSchedule();
+        SaveAppearance();
+    }
 
     private ScheduleItem? _lastSelectedItem;
 
@@ -153,13 +157,22 @@ public partial class MainWindowViewModel
         return result;
     }
 
-    // Ключ порядка план-дня: базовый старт; ночные пункты (до границы дня)
-    // идут в конец дня (+24ч), таски без времени - самими последними.
+    // Ключ порядка план-дня: базовый старт или, по настройке
+    // OrderByShiftedTime, сдвинутый (отображаемый); ночные пункты (до границы
+    // дня) идут в конец дня (+24ч), таски без времени - самими последними.
     private TimeSpan DayOrderKey(ScheduleItem i)
+        => DayOrderTimeKey(OrderByShiftedTime ? i.StartTime : i.BaseStartTime, i);
+
+    // Вторичный ключ при равных стартах (например, нулевой след на старте
+    // фиксированной): по концу интервала - короткий встаёт перед длинным.
+    private TimeSpan DayOrderEndKey(ScheduleItem i)
+        => DayOrderTimeKey(i.EndTime, i);
+
+    private TimeSpan DayOrderTimeKey(string? text, ScheduleItem i)
     {
         if (i.SortKeyOverride is TimeSpan k)
             return k;
-        var t = ParseTime(i.BaseStartTime);
+        var t = ParseTime(text);
         if (t == null)
             return TimeSpan.MaxValue;
         var dayStart = DayStart ?? new TimeSpan(7, 0, 0);
@@ -292,15 +305,16 @@ public partial class MainWindowViewModel
                     && i.Template.Id == _runningTaskId
                     && i.PlanDay == planToday;
 
-        // Day view: пункты выбранного дня в порядке плана — по базовому (без
-        // сдвигов) старту; ночные пункты (до границы дня) — в конец дня.
-        // Сортировка по отображаемому времени перемешивала бы таски, когда
-        // сдвиг уводит их через соседей; FixedTime тоже остаётся на своём
-        // плановом месте. Таски без времени — в конце дня.
+        // Day view: пункты выбранного дня в порядке плана - по базовому (без
+        // сдвигов) старту или, по настройке OrderByShiftedTime, по
+        // отображаемому; ночные пункты (до границы дня) - в конец дня.
+        // Сортировка по отображаемому времени может перемешивать таски, когда
+        // сдвиг уводит их через соседей; FixedTime остаётся на своём
+        // плановом месте. Таски без времени - в конце дня.
         Schedule.Clear();
         if (byDate.TryGetValue(SelectedDate.Date, out var dayItems))
         {
-            foreach (var i in dayItems.OrderBy(DayOrderKey))
+            foreach (var i in dayItems.OrderBy(DayOrderKey).ThenBy(DayOrderEndKey))
                 Schedule.Add(i);
         }
 

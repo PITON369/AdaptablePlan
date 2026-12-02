@@ -124,6 +124,8 @@ public static class Strings
             "Скрывать столбцы несдвинутого времени в режиме День"),
         ["WrapFixedTasks"] = ("Shifted tasks wrap around fixed ones (otherwise they are cut)",
             "Сдвинутые таски обтекают фиксированные (иначе обрезаются)"),
+        ["OrderByShifted"] = ("Day list ordered by shifted time (otherwise by plan)",
+            "Строить список дня по сдвинутому времени (иначе по плану)"),
         ["DayStartsAt"] = ("Day starts at", "День начинается в"),
         ["TimeupSound"] = ("Time-up sound", "Звук окончания задачи"),
         ["Appearance"] = ("Appearance", "Внешний вид"),

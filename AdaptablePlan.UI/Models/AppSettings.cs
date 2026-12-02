@@ -25,6 +25,16 @@ public class AppSettings
     // true — обтекают его (часть после его конца переносится за конец).
     public bool WrapAroundFixedTasks { get; set; }
 
+    // Строить список режима День по сдвинутому (отображаемому) времени,
+    // иначе - по плановому.
+    public bool OrderByShiftedTime { get; set; }
+
+    // Завершена таска - сразу запускается следующая.
+    public bool AutoStartNextTask { get; set; }
+
+    // Колонки недели начинаются с понедельника, иначе - с воскресенья.
+    public bool StartWeekOnMonday { get; set; } = true;
+
     // Граница дня "HH:mm": план-время до неё относится к предыдущему дню.
     public string DayStart { get; set; } = "07:00";
 

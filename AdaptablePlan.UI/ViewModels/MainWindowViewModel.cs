@@ -143,6 +143,11 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _wrapAroundFixedTasks;
 
+    // Строить список режима День по сдвинутому (отображаемому) времени,
+    // иначе - по плановому.
+    [ObservableProperty]
+    private bool _orderByShiftedTime;
+
     // Граница дня: план-время до неё относится к предыдущему дню
     // (00:01-06:59 при старте дня 07:00 - ещё вчера).
     [ObservableProperty]
@@ -205,6 +210,11 @@ public partial class MainWindowViewModel : ViewModelBase
         SaveAppearance();
         RegenerateSchedule();
     }
+    partial void OnOrderByShiftedTimeChanged(bool value)
+    {
+        SaveAppearance();
+        RegenerateSchedule();
+    }
     partial void OnDayStartChanged(TimeSpan? value)
     {
         // Текст переписывается, только если он не даёт то же время: иначе
@@ -215,6 +225,7 @@ public partial class MainWindowViewModel : ViewModelBase
         SaveAppearance();
     }
     partial void OnSoundFileChanged(string value) => SaveAppearance();
+    partial void OnAutoStartNextTaskChanged(bool value) => SaveAppearance();
 
     // Время границы дня текстом "чч:мм" - для поля ввода в настройках.
     [ObservableProperty]
@@ -269,6 +280,9 @@ public partial class MainWindowViewModel : ViewModelBase
             Language = Language,
             HideUnshiftedTime = HideUnshiftedTime,
             WrapAroundFixedTasks = WrapAroundFixedTasks,
+            OrderByShiftedTime = OrderByShiftedTime,
+            AutoStartNextTask = AutoStartNextTask,
+            StartWeekOnMonday = StartWeekOnMonday,
             DayStart = (DayStart ?? new TimeSpan(7, 0, 0)).ToString(@"hh\:mm"),
             SoundFile = SoundFile,
         }.Save();
@@ -300,6 +314,9 @@ public partial class MainWindowViewModel : ViewModelBase
         Language = settings.Language;
         HideUnshiftedTime = settings.HideUnshiftedTime;
         WrapAroundFixedTasks = settings.WrapAroundFixedTasks;
+        OrderByShiftedTime = settings.OrderByShiftedTime;
+        AutoStartNextTask = settings.AutoStartNextTask;
+        StartWeekOnMonday = settings.StartWeekOnMonday;
         if (TimeSpan.TryParse(settings.DayStart, out var dayStart))
             DayStart = dayStart;
         SoundFile = settings.SoundFile;
@@ -472,6 +489,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private ScheduleItem? RunningItem()
         => Schedule.FirstOrDefault(i => i.Template.Id == _runningTaskId && i.PlanDay == PlanToday);
 
+    // Завершена таска - сразу запускается следующая (галочка в настройках).
     [ObservableProperty]
     private bool _autoStartNextTask;
 

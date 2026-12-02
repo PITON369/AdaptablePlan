@@ -145,10 +145,12 @@ public static class ScheduleExpander
         => ((x % m) + m) % m;
 
     // Пересечение сдвинутой таски с фиксированными тасками план-дня.
-    // Строгий режим: доезжающая до фиксированной часть режется её стартом;
-    // целиком уехавшая внутрь остаётся точкой на её старте, а остаток встаёт
-    // после её конца. Обтекание: часть до фиксированной остаётся, остальная
-    // встаёт после её конца.
+    // Строгий режим: у таски остаётся только то, что до фиксированной,
+    // съеденное пропадает; начавшаяся уже внутри таска пропускается - точка
+    // на старте фиксированной. Обтекание (сжатие пропорционально): часть до
+    // фиксированной остаётся, съеденное пропадает, остаток встаёт сразу
+    // после конца фиксированной одним куском; целиком уехавшая внутрь -
+    // точка на старте фиксированной.
     public static List<(TimeSpan Start, TimeSpan End)> ResolveFixedOverlap(
         TimeSpan start, TimeSpan end, IReadOnlyList<(TimeSpan Start, TimeSpan End)> fixedIntervals, bool wrap)
     {
@@ -169,11 +171,9 @@ public static class ScheduleExpander
                 {
                     if (ps >= fs)
                     {
-                        // Таска целиком уехала во время фиксированной: точка на
-                        // её старте (след схлопнувшейся таски) и остаток после
-                        // её конца, чтобы время не терялось.
+                        // Началась внутри фиксированной: пропуск - точка на её
+                        // старте (след схлопнувшейся таски), съеденное пропадает.
                         pieces[i] = (fs, fs);
-                        pieces.Add((fEnd, fEnd + (pe - ps)));
                     }
                     else
                     {
@@ -181,13 +181,14 @@ public static class ScheduleExpander
                     }
                     continue;
                 }
-                var split = ps > fs ? ps : fs;
-                var tailStart = fEnd + (split - fs);
                 if (ps < fs)
-                    pieces[i] = (ps, split);
+                    pieces[i] = (ps, fs);
                 else
                     pieces.RemoveAt(i);
-                pieces.Add((tailStart, tailStart + (pe - split)));
+                if (pe > fEnd)
+                    pieces.Add((fEnd, pe));
+                else if (pe > fs && ps >= fs)
+                    pieces.Add((fs, fs));
             }
         }
         return pieces;
