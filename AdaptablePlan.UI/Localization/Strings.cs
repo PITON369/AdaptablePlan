@@ -126,6 +126,7 @@ public static class Strings
             "Сдвинутые таски обтекают фиксированные (иначе обрезаются)"),
         ["OrderByShifted"] = ("Day list ordered by shifted time (otherwise by plan)",
             "Строить список дня по сдвинутому времени (иначе по плану)"),
+        ["PopupWindows"] = ("Show messages in separate windows", "Показывать сообщения отдельными окнами"),
         ["DayStartsAt"] = ("Day starts at", "День начинается в"),
         ["TimeupSound"] = ("Time-up sound", "Звук окончания задачи"),
         ["Appearance"] = ("Appearance", "Внешний вид"),

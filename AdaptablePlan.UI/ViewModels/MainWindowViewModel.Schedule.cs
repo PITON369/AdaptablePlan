@@ -371,7 +371,8 @@ public partial class MainWindowViewModel
                 c.Zero.BaseStartTime ?? "", c.Zero.BaseEndTime ?? "")
             : Strings.Format("CollapseShift", c.Template.Name, c.Zero.StartTime,
                 c.Zero.BaseStartTime ?? "", c.Zero.BaseEndTime ?? "")));
-        IsCollapseNoticeOpen = true;
+        _ = ShowMessageAsync(() => IsCollapseNoticeOpen = true, null, CollapseNoticeText,
+            OkCollapseNoticeCommand);
     }
 
     // Нулевой кусок в строгом режиме лежит на старте фиксированного интервала,

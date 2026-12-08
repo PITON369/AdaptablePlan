@@ -346,7 +346,8 @@ public partial class MainWindowViewModel
             .ToList();
         if (tasks.Count == 0)
         {
-            IsNoOneTimeOpen = true;
+            _ = ShowMessageAsync(() => IsNoOneTimeOpen = true, null,
+                Strings.Get("NoOneTimeTasks"), OkNoOneTimeCommand);
             return;
         }
         ShowOldOneTimeConfirm(tasks);

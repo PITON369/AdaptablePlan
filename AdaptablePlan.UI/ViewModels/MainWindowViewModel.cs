@@ -226,6 +226,7 @@ public partial class MainWindowViewModel : ViewModelBase
     }
     partial void OnSoundFileChanged(string value) => SaveAppearance();
     partial void OnAutoStartNextTaskChanged(bool value) => SaveAppearance();
+    partial void OnUsePopupWindowsChanged(bool value) => SaveAppearance();
 
     // Время границы дня текстом "чч:мм" - для поля ввода в настройках.
     [ObservableProperty]
@@ -282,6 +283,7 @@ public partial class MainWindowViewModel : ViewModelBase
             WrapAroundFixedTasks = WrapAroundFixedTasks,
             OrderByShiftedTime = OrderByShiftedTime,
             AutoStartNextTask = AutoStartNextTask,
+            UsePopupWindows = UsePopupWindows,
             StartWeekOnMonday = StartWeekOnMonday,
             DayStart = (DayStart ?? new TimeSpan(7, 0, 0)).ToString(@"hh\:mm"),
             SoundFile = SoundFile,
@@ -316,6 +318,7 @@ public partial class MainWindowViewModel : ViewModelBase
         WrapAroundFixedTasks = settings.WrapAroundFixedTasks;
         OrderByShiftedTime = settings.OrderByShiftedTime;
         AutoStartNextTask = settings.AutoStartNextTask;
+        UsePopupWindows = settings.UsePopupWindows;
         StartWeekOnMonday = settings.StartWeekOnMonday;
         if (TimeSpan.TryParse(settings.DayStart, out var dayStart))
             DayStart = dayStart;
@@ -492,6 +495,11 @@ public partial class MainWindowViewModel : ViewModelBase
     // Завершена таска - сразу запускается следующая (галочка в настройках).
     [ObservableProperty]
     private bool _autoStartNextTask;
+
+    // Сообщения как модальные окна перед главным окном, иначе оверлеи
+    // (галочка в настройках; на телефоне окна невозможны - всегда оверлей).
+    [ObservableProperty]
+    private bool _usePopupWindows;
 
     // Базовые (без сдвигов) времена таски на её дату — для точек событий.
     private static (TimeSpan? BaseStart, TimeSpan? BaseEnd) BaseInterval(ScheduleItem item)

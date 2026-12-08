@@ -106,6 +106,7 @@ public partial class MainWindowViewModel
         }
         StopSimpleTimer();
         SoundPlayer.Play(SoundFile);
-        IsSimpleTimerDone = true;
+        _ = ShowMessageAsync(() => IsSimpleTimerDone = true, Strings.Get("TimerDone"), null,
+            OkSimpleTimerDoneCommand);
     }
 }

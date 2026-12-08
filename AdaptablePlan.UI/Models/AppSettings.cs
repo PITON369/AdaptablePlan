@@ -32,6 +32,10 @@ public class AppSettings
     // Завершена таска - сразу запускается следующая.
     public bool AutoStartNextTask { get; set; }
 
+    // Уведомления ("Время вышло", "Таймер завершён" и т.п.) - модальными
+    // окнами перед главным, иначе оверлеями в главном окне.
+    public bool UsePopupWindows { get; set; }
+
     // Колонки недели начинаются с понедельника, иначе - с воскресенья.
     public bool StartWeekOnMonday { get; set; } = true;
 

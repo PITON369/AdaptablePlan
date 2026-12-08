@@ -95,7 +95,8 @@ public partial class MainWindowViewModel
         StopTaskTimer();
         SoundPlayer.Play(SoundFile);
         TimeUpTaskName = RunningItem()?.Template.Name ?? string.Empty;
-        IsTimeUpOpen = true;
+        _ = ShowMessageAsync(() => IsTimeUpOpen = true, Strings.Get("TimeIsUp"),
+            TimeUpTaskName, OkTimeUpCommand);
     }
 
     // Наезд фиксированной таски на идущую: момент её старта наступил, а
@@ -123,13 +124,21 @@ public partial class MainWindowViewModel
             _notifiedFixedCollisions.Clear();
         }
         var now = DateTime.Now;
-        foreach (var (fs, _) in FixedIntervalsForPlanDay(item.PlanDay))
+        foreach (var (fs, fe) in FixedIntervalsForPlanDay(item.PlanDay))
         {
-            // Свой старт идущей фиксированной таски - не наезд.
-            if (item.Template.Type == TaskType.FixedTime && ParseTime(item.BaseStartTime) == fs)
-                continue;
             var fsMin = (int)fs.TotalMinutes;
+            // Свой старт идущей фиксированной таски - не наезд; помечаем как
+            // разобранный, иначе после её конца то же сообщение придёт на
+            // следующей запущенной таске.
+            if (item.Template.Type == TaskType.FixedTime && ParseTime(item.BaseStartTime) == fs)
+            {
+                _notifiedFixedCollisions.Add(fsMin);
+                continue;
+            }
             var started = item.PlanDay.Date.AddMinutes(fsMin);
+            // Фиксированная уже закончилась - наезд опоздавшим быть не может.
+            if (fe <= now.TimeOfDay)
+                continue;
             if (now < started || _timerTarget <= started || !_notifiedFixedCollisions.Add(fsMin))
                 continue;
             var fixedName = Schedule.FirstOrDefault(s => s.CustomSource == null
@@ -137,7 +146,8 @@ public partial class MainWindowViewModel
                     && s.StartTime == ScheduleExpander.FormatTime(fs))?.Template.Name
                 ?? Strings.Get("FixedTask");
             FixedCollisionText = Strings.Format("FixedCollision", fixedName, item.Template.Name);
-            IsFixedCollisionOpen = true;
+            _ = ShowMessageAsync(() => IsFixedCollisionOpen = true, null, FixedCollisionText,
+                OkFixedCollisionCommand);
         }
     }
 
