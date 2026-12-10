@@ -22,9 +22,9 @@
             <Setter Property="MinHeight" Value="16" />
         </Style>
     </UserControl.Styles>
-    <StackPanel Spacing="8">
+    <Grid RowDefinitions="Auto,*,Auto">
         <!-- Page name + type + Save/Edit/Clear -->
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
             <TextBox Width="200" Text="{Binding SelectedCustomPage.Name, Mode=TwoWay}" />
             <ComboBox Width="110"
                       ItemsSource="{Binding SelectedCustomPage.ViewTypes}"
@@ -42,8 +42,9 @@
             <Button Content="{DynamicResource Clear}" Command="{Binding ClearSelectedPageCommand}" />
         </StackPanel>
 
-        <!-- Editor: type-specific editing UI -->
-        <StackPanel IsVisible="{Binding IsCustomEditor}" Spacing="4">
+        <!-- Editor: type-specific editing UI; Note занимает всю высоту -->
+        <Grid Grid.Row="1" IsVisible="{Binding IsCustomEditor}" RowDefinitions="Auto,*,Auto">
+            <StackPanel Grid.Row="0" Spacing="4">
             <!-- Conflict with the main schedule on the selected date -->
             <TextBlock Foreground="Red" TextWrapping="Wrap"
                        Text="{Binding CustomConflictText}"
@@ -162,21 +163,23 @@
                     <Button Content="{DynamicResource Add}" Command="{Binding AddCustomEntryCommand}" />
                 </StackPanel>
             </StackPanel>
-
-            <!-- Note: plain multiline text -->
-            <StackPanel IsVisible="{Binding SelectedCustomPage.IsNoteView}" Spacing="4">
-                <TextBox Height="320" AcceptsReturn="True" TextWrapping="Wrap"
-                         Text="{Binding SelectedCustomPage.NoteText, Mode=TwoWay}" />
-                <Button Content="{DynamicResource Save}" Command="{Binding SaveSelectedPageCommand}" />
             </StackPanel>
-        </StackPanel>
+
+            <!-- Note: plain multiline text, растягивается до низа страницы -->
+            <Grid Grid.Row="1" IsVisible="{Binding SelectedCustomPage.IsNoteView}" RowDefinitions="*,Auto">
+                <TextBox AcceptsReturn="True" TextWrapping="Wrap"
+                         Text="{Binding SelectedCustomPage.NoteText, Mode=TwoWay}" />
+                <Button Grid.Row="1" Margin="0,4,0,0" HorizontalAlignment="Left"
+                        Content="{DynamicResource Save}" Command="{Binding SaveSelectedPageCommand}" />
+            </Grid>
+        </Grid>
 
         <!-- Display: the same templates as the main modes, fed with the page's data -->
-        <StackPanel IsVisible="{Binding !IsCustomEditor}" Spacing="4">
+        <StackPanel Grid.Row="2" IsVisible="{Binding !IsCustomEditor}" Spacing="4" Margin="0,8,0,0">
             <views:DayView IsVisible="{Binding SelectedCustomPage.IsDayView}" />
             <views:WeekView IsVisible="{Binding SelectedCustomPage.IsWeekView}" />
             <views:MonthView IsVisible="{Binding SelectedCustomPage.IsMonthView}" />
             <views:YearView IsVisible="{Binding SelectedCustomPage.IsChecklistView}" />
         </StackPanel>
-    </StackPanel>
+    </Grid>
 </UserControl>
