@@ -42,6 +42,9 @@ public class AppSettings
     // Граница дня "HH:mm": план-время до неё относится к предыдущему дню.
     public string DayStart { get; set; } = "07:00";
 
+    // Тип помидорного отчёта "работа-перерыв" в минутах, например "25-5".
+    public string PomodoroType { get; set; } = "25-5";
+
     // Свой звук окончания таски (.wav); пусто - стандартный системный.
     public string SoundFile { get; set; } = string.Empty;
 

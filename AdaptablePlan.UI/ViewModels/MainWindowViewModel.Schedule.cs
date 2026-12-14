@@ -54,6 +54,24 @@ public partial class MainWindowViewModel
         set { if (value) Mode = ScheduleMode.Custom; }
     }
 
+    public bool IsPomodoroMode
+    {
+        get => Mode == ScheduleMode.Pomodoro;
+        set { if (value) Mode = ScheduleMode.Pomodoro; }
+    }
+
+    // Типы помидорки "работа-перерыв" в минутах; выбранный хранится в настройках.
+    public string[] PomodoroTypes { get; } = ["25-5", "50-10", "20-20", "30-30", "40-40", "50-50", "60-60"];
+
+    [ObservableProperty]
+    private string _pomodoroType = "25-5";
+
+    partial void OnPomodoroTypeChanged(string value)
+    {
+        SaveAppearance();
+        RegenerateSchedule();
+    }
+
     // Кнопка Start/Finish Task нужна только там, где есть список задач дня:
     // режим Day и Custom-страница вида «день».
     public bool ShowTaskButton
@@ -61,12 +79,12 @@ public partial class MainWindowViewModel
            || (Mode == ScheduleMode.Custom && SelectedCustomPage?.IsDayView == true);
 
     // Edit/Delete работают только с настоящими пунктами расписания;
-    // обёртки записей Custom-страниц не редактируются через эти кнопки.
+    // обёртки записей Custom-страниц и пункты помидорки не редактируются.
     public bool CanEditTask
-        => SelectedItem != null && SelectedItem.CustomSource == null;
+        => SelectedItem != null && SelectedItem.CustomSource == null && !SelectedItem.IsPomodoro;
 
     public string SelectedDateText
-        => Mode is ScheduleMode.Day or ScheduleMode.Week or ScheduleMode.Month
+        => Mode is ScheduleMode.Day or ScheduleMode.Week or ScheduleMode.Month or ScheduleMode.Pomodoro
             ? SelectedDate.ToString("ddd d MMM yyyy", new CultureInfo(Strings.Language))
             : string.Empty;
 
@@ -77,6 +95,7 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(IsMonthMode));
         OnPropertyChanged(nameof(IsYearMode));
         OnPropertyChanged(nameof(IsCustomMode));
+        OnPropertyChanged(nameof(IsPomodoroMode));
         OnPropertyChanged(nameof(ShowTaskButton));
         OnPropertyChanged(nameof(IsDayModeAndListMode));
         OnPropertyChanged(nameof(IsDayModeAndManualMode));
@@ -220,6 +239,16 @@ public partial class MainWindowViewModel
             Schedule.Clear();
             WeekDayHeaders.Clear();
             WeekRows.Clear();
+            return;
+        }
+
+        // Помидорка: сгенерированные интервалы работа/перерыв выбранного типа.
+        if (Mode == ScheduleMode.Pomodoro)
+        {
+            Schedule.Clear();
+            WeekDayHeaders.Clear();
+            WeekRows.Clear();
+            BuildPomodoroDisplay();
             return;
         }
 
@@ -426,6 +455,55 @@ public partial class MainWindowViewModel
             }
             BuildWeekGrid(weekStart, byDate);
         }
+    }
+
+    // Помидорный день: от границы дня (DayStart) на 24 часа вперёд циклы
+    // "работа-перерыв" выбранного типа; обрезанный по границе дня хвост не
+    // показывается, галочка выключена (состояние помидорки не хранится).
+    private void BuildPomodoroDisplay()
+    {
+        var parts = PomodoroType.Split('-');
+        if (parts.Length != 2
+            || !int.TryParse(parts[0], out var work) || !int.TryParse(parts[1], out var rest)
+            || work <= 0 || rest < 0)
+            return;
+
+        var day = SelectedDate.Date;
+        var dayStart = DayStart ?? new TimeSpan(7, 0, 0);
+        var dayEnd = dayStart.Add(TimeSpan.FromHours(24));
+        var t = dayStart;
+        var number = 1;
+        while (t + TimeSpan.FromMinutes(work) <= dayEnd)
+        {
+            var workEnd = t + TimeSpan.FromMinutes(work);
+            Schedule.Add(PomodoroItem(day, Strings.Format("PomodoroN", number), t, workEnd));
+            number++;
+            t = workEnd;
+            if (rest == 0)
+                continue;
+            var breakEnd = t + TimeSpan.FromMinutes(rest);
+            if (breakEnd > dayEnd)
+                breakEnd = dayEnd;
+            Schedule.Add(PomodoroItem(day, Strings.Get("Break"), t, breakEnd));
+            t = breakEnd;
+        }
+    }
+
+    private static ScheduleItem PomodoroItem(DateTime day, string name, TimeSpan start, TimeSpan end)
+    {
+        var text = ScheduleExpander.FormatTime(start);
+        var endText = ScheduleExpander.FormatTime(end);
+        return new ScheduleItem
+        {
+            Date = day,
+            PlanDay = day,
+            IsPomodoro = true,
+            Template = new TaskTemplate { Id = Guid.NewGuid(), Name = name, Type = TaskType.FixedTime },
+            StartTime = text,
+            EndTime = endText,
+            BaseStartTime = text,
+            BaseEndTime = endText,
+        };
     }
 
     // --- Week grid (horizontal timetable: days on top, time on the left) ---
@@ -776,6 +854,7 @@ public partial class MainWindowViewModel
             ScheduleMode.Week => SelectedDate.AddDays(7 * direction),
             ScheduleMode.Month => SelectedDate.AddMonths(direction),
             ScheduleMode.Year => SelectedDate.AddYears(direction),
+            ScheduleMode.Pomodoro => SelectedDate.AddDays(direction),
             _ => SelectedDate,
         };
     }
