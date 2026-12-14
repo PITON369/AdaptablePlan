@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:AdaptablePlan.UI.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="500"
+             x:Class="AdaptablePlan.UI.Views.PomodoroView"
+             x:DataType="vm:MainWindowViewModel">
+    <!-- Помодоро: таймер циклов работа/перерыв + список задач (блокнот) -->
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="16" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+        <!-- Таймер: фаза, отсчёт, тип цикла, старт/стоп/пропуск -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+            <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold"
+                       Text="{Binding PomodoroPhaseText}" />
+            <TextBlock VerticalAlignment="Center" FontSize="20"
+                       IsVisible="{Binding IsPomodoroRunning}"
+                       Text="{Binding PomodoroTimeLeftText}" />
+            <ComboBox MinWidth="100" Margin="16,0,0,0"
+                      IsEnabled="{Binding !IsPomodoroRunning}"
+                      ItemsSource="{Binding PomodoroTypes}"
+                      SelectedItem="{Binding PomodoroType, Mode=TwoWay}" />
+            <Button Content="{DynamicResource PomodoroStart}"
+                    IsVisible="{Binding !IsPomodoroRunning}"
+                    Command="{Binding StartPomodoroCommand}" />
+            <Button Content="{DynamicResource Stop}"
+                    IsVisible="{Binding IsPomodoroRunning}"
+                    Command="{Binding StopPomodoroCommand}" />
+            <Button Content="{DynamicResource Skip}"
+                    IsVisible="{Binding IsPomodoroRunning}"
+                    Command="{Binding SkipPomodoroPhaseCommand}" />
+        </StackPanel>
+
+        <!-- Список задач: чекбокс, название, удаление; добавление внизу -->
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Spacing="4">
+                <TextBlock FontWeight="SemiBold" Text="{DynamicResource Tasks}" />
+                <ItemsControl ItemsSource="{Binding PomodoroPage.Entries}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CustomEntryViewModel">
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,1">
+                                <CheckBox MinHeight="0" VerticalAlignment="Center"
+                                          IsChecked="{Binding IsDone, Mode=TwoWay}" />
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+                                <Button Content="✕" Padding="4,0" VerticalAlignment="Center"
+                                        Command="{Binding $parent[ItemsControl].DataContext.RemovePomodoroTaskCommand}"
+                                        CommandParameter="{Binding}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
+            <TextBox Width="280" PlaceholderText="{DynamicResource NewItem}"
+                     Text="{Binding PomodoroNewTaskText, Mode=TwoWay}" />
+            <Button Content="{DynamicResource Add}" Command="{Binding AddPomodoroTaskCommand}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

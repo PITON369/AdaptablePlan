@@ -252,7 +252,7 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private void EditTask()
     {
-        if (SelectedTask == null || SelectedItem?.CustomSource != null || SelectedItem!.IsPomodoro)
+        if (SelectedTask == null || SelectedItem?.CustomSource != null)
             return;
 
         CurrentTask = new()

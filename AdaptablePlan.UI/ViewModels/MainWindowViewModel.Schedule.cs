@@ -79,12 +79,12 @@ public partial class MainWindowViewModel
            || (Mode == ScheduleMode.Custom && SelectedCustomPage?.IsDayView == true);
 
     // Edit/Delete работают только с настоящими пунктами расписания;
-    // обёртки записей Custom-страниц и пункты помидорки не редактируются.
+    // обёртки записей Custom-страниц не редактируются через эти кнопки.
     public bool CanEditTask
-        => SelectedItem != null && SelectedItem.CustomSource == null && !SelectedItem.IsPomodoro;
+        => SelectedItem != null && SelectedItem.CustomSource == null;
 
     public string SelectedDateText
-        => Mode is ScheduleMode.Day or ScheduleMode.Week or ScheduleMode.Month or ScheduleMode.Pomodoro
+        => Mode is ScheduleMode.Day or ScheduleMode.Week or ScheduleMode.Month
             ? SelectedDate.ToString("ddd d MMM yyyy", new CultureInfo(Strings.Language))
             : string.Empty;
 
@@ -233,22 +233,13 @@ public partial class MainWindowViewModel
             return;
         }
 
-        // Month сейчас — заглушка, Year — чек-лист: пункты расписания им не нужны.
-        if (Mode is ScheduleMode.Month or ScheduleMode.Year)
+        // Month сейчас — заглушка, Year — чек-лист, Pomodoro — свой таймер:
+        // пункты расписания им не нужны.
+        if (Mode is ScheduleMode.Month or ScheduleMode.Year or ScheduleMode.Pomodoro)
         {
             Schedule.Clear();
             WeekDayHeaders.Clear();
             WeekRows.Clear();
-            return;
-        }
-
-        // Помидорка: сгенерированные интервалы работа/перерыв выбранного типа.
-        if (Mode == ScheduleMode.Pomodoro)
-        {
-            Schedule.Clear();
-            WeekDayHeaders.Clear();
-            WeekRows.Clear();
-            BuildPomodoroDisplay();
             return;
         }
 
@@ -455,55 +446,6 @@ public partial class MainWindowViewModel
             }
             BuildWeekGrid(weekStart, byDate);
         }
-    }
-
-    // Помидорный день: от границы дня (DayStart) на 24 часа вперёд циклы
-    // "работа-перерыв" выбранного типа; обрезанный по границе дня хвост не
-    // показывается, галочка выключена (состояние помидорки не хранится).
-    private void BuildPomodoroDisplay()
-    {
-        var parts = PomodoroType.Split('-');
-        if (parts.Length != 2
-            || !int.TryParse(parts[0], out var work) || !int.TryParse(parts[1], out var rest)
-            || work <= 0 || rest < 0)
-            return;
-
-        var day = SelectedDate.Date;
-        var dayStart = DayStart ?? new TimeSpan(7, 0, 0);
-        var dayEnd = dayStart.Add(TimeSpan.FromHours(24));
-        var t = dayStart;
-        var number = 1;
-        while (t + TimeSpan.FromMinutes(work) <= dayEnd)
-        {
-            var workEnd = t + TimeSpan.FromMinutes(work);
-            Schedule.Add(PomodoroItem(day, Strings.Format("PomodoroN", number), t, workEnd));
-            number++;
-            t = workEnd;
-            if (rest == 0)
-                continue;
-            var breakEnd = t + TimeSpan.FromMinutes(rest);
-            if (breakEnd > dayEnd)
-                breakEnd = dayEnd;
-            Schedule.Add(PomodoroItem(day, Strings.Get("Break"), t, breakEnd));
-            t = breakEnd;
-        }
-    }
-
-    private static ScheduleItem PomodoroItem(DateTime day, string name, TimeSpan start, TimeSpan end)
-    {
-        var text = ScheduleExpander.FormatTime(start);
-        var endText = ScheduleExpander.FormatTime(end);
-        return new ScheduleItem
-        {
-            Date = day,
-            PlanDay = day,
-            IsPomodoro = true,
-            Template = new TaskTemplate { Id = Guid.NewGuid(), Name = name, Type = TaskType.FixedTime },
-            StartTime = text,
-            EndTime = endText,
-            BaseStartTime = text,
-            BaseEndTime = endText,
-        };
     }
 
     // --- Week grid (horizontal timetable: days on top, time on the left) ---
@@ -854,7 +796,6 @@ public partial class MainWindowViewModel
             ScheduleMode.Week => SelectedDate.AddDays(7 * direction),
             ScheduleMode.Month => SelectedDate.AddMonths(direction),
             ScheduleMode.Year => SelectedDate.AddYears(direction),
-            ScheduleMode.Pomodoro => SelectedDate.AddDays(direction),
             _ => SelectedDate,
         };
     }

@@ -24,6 +24,9 @@ public partial class MainWindowViewModel
     // Служебная страница чек-листа планов месяца (Slot = -1), как Year (Slot 0).
     public CustomPageViewModel? MonthPage { get; private set; }
 
+    // Служебная страница списка задач помидорного режима (Slot = -2).
+    public CustomPageViewModel? PomodoroPage { get; private set; }
+
     [ObservableProperty]
     private CustomPageViewModel? _selectedCustomPage;
 
@@ -82,6 +85,7 @@ public partial class MainWindowViewModel
         {
             new() { Id = Guid.NewGuid(), Slot = 0, Name = "Year", ViewType = PageViewType.Year },
             new() { Id = Guid.NewGuid(), Slot = -1, Name = "Month", ViewType = PageViewType.List },
+            new() { Id = Guid.NewGuid(), Slot = -2, Name = "Pomodoro", ViewType = PageViewType.List },
         };
         for (int i = 1; i <= 10; i++)
             pages.Add(new CustomPage { Id = Guid.NewGuid(), Slot = i, Name = string.Empty, ViewType = types[i - 1] });
@@ -97,12 +101,21 @@ public partial class MainWindowViewModel
             foreach (var p in pages)
                 db.CustomPages.InsertAsync(p).GetAwaiter().GetResult();
         }
-        // Страница месяца добавлена позже дефолтных — досеваем при отсутствии.
-        else if (pages.All(p => p.Slot != -1))
+        // Страницы месяца и помидорки добавлены позже дефолтных — досеваем при отсутствии.
+        else
         {
-            var month = DefaultCustomPages().First(p => p.Slot == -1);
-            db.CustomPages.InsertAsync(month).GetAwaiter().GetResult();
-            pages.Add(month);
+            if (pages.All(p => p.Slot != -1))
+            {
+                var month = DefaultCustomPages().First(p => p.Slot == -1);
+                db.CustomPages.InsertAsync(month).GetAwaiter().GetResult();
+                pages.Add(month);
+            }
+            if (pages.All(p => p.Slot != -2))
+            {
+                var pomodoro = DefaultCustomPages().First(p => p.Slot == -2);
+                db.CustomPages.InsertAsync(pomodoro).GetAwaiter().GetResult();
+                pages.Add(pomodoro);
+            }
         }
         ApplyCustomPages(pages);
     }
@@ -113,6 +126,7 @@ public partial class MainWindowViewModel
         CustomPageList.Clear();
         YearPage = null;
         MonthPage = null;
+        PomodoroPage = null;
         foreach (var p in pages.OrderBy(p => p.Slot))
         {
             var vm = new CustomPageViewModel(p, SaveCustomPage);
@@ -131,6 +145,8 @@ public partial class MainWindowViewModel
                 YearPage = vm;
             else if (p.Slot == -1)
                 MonthPage = vm;
+            else if (p.Slot == -2)
+                PomodoroPage = vm;
             else
                 CustomPages.Add(vm);
         }
@@ -140,6 +156,7 @@ public partial class MainWindowViewModel
 
         OnPropertyChanged(nameof(YearPage));
         OnPropertyChanged(nameof(MonthPage));
+        OnPropertyChanged(nameof(PomodoroPage));
         SelectedCustomPage = CustomPages.FirstOrDefault();
     }
 
@@ -226,6 +243,24 @@ public partial class MainWindowViewModel
             : CustomPages.FirstOrDefault(p => p.Entries.Contains(entry)))?.RemoveEntry(entry);
         OnPropertyChanged(nameof(CustomConflictText));
     }
+
+    // Список задач помидорного режима: служебная страница PomodoroPage (Slot -2).
+    [ObservableProperty]
+    private string _pomodoroNewTaskText = string.Empty;
+
+    [RelayCommand]
+    private void AddPomodoroTask()
+    {
+        var name = PomodoroNewTaskText.Trim();
+        if (PomodoroPage == null || name.Length == 0)
+            return;
+        PomodoroPage.AddEntry(name, string.Empty, string.Empty, DateTime.Today.DayOfWeek);
+        PomodoroNewTaskText = string.Empty;
+    }
+
+    [RelayCommand]
+    private void RemovePomodoroTask(CustomEntryViewModel? entry)
+        => PomodoroPage?.RemoveEntry(entry!);
 
     // Пересечение записей выбранной Custom-страницы с пунктами основного
     // расписания на выбранную дату. Для Week сравниваются записи этого дня недели.
