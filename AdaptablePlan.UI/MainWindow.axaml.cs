@@ -14,11 +14,18 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
-        var informationalVersion = Assembly.GetEntryAssembly()?
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?
-            .Split('+')[0];
-        if (!string.IsNullOrEmpty(informationalVersion))
-            Title = $"AdaptablePlan v{informationalVersion}";
+        // Версия публикации пишется в FileVersion; InformationalVersion в
+        // опубликованном exe бывает пустой, поэтому читаем через неё.
+        var exe = Assembly.GetEntryAssembly();
+        var fileVersion = exe == null || string.IsNullOrEmpty(exe.Location)
+            ? null
+            : System.Diagnostics.FileVersionInfo.GetVersionInfo(exe.Location).FileVersion;
+        var version = fileVersion is null or "1.0.0.0"
+            ? exe?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?
+                .Split('+')[0]
+            : fileVersion;
+        if (!string.IsNullOrEmpty(version))
+            Title = $"AdaptablePlan v{version}";
 
         DataContextChanged += (_, _) => HookViewModel();
         HookViewModel();

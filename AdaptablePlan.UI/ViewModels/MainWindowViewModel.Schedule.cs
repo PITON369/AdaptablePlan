@@ -54,6 +54,24 @@ public partial class MainWindowViewModel
         set { if (value) Mode = ScheduleMode.Custom; }
     }
 
+    public bool IsPomodoroMode
+    {
+        get => Mode == ScheduleMode.Pomodoro;
+        set { if (value) Mode = ScheduleMode.Pomodoro; }
+    }
+
+    // Типы помидорки "работа-перерыв" в минутах; выбранный хранится в настройках.
+    public string[] PomodoroTypes { get; } = ["25-5", "50-10", "20-20", "30-30", "40-40", "50-50", "60-60"];
+
+    [ObservableProperty]
+    private string _pomodoroType = "25-5";
+
+    partial void OnPomodoroTypeChanged(string value)
+    {
+        SaveAppearance();
+        RegenerateSchedule();
+    }
+
     // Кнопка Start/Finish Task нужна только там, где есть список задач дня:
     // режим Day и Custom-страница вида «день».
     public bool ShowTaskButton
@@ -77,6 +95,7 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(IsMonthMode));
         OnPropertyChanged(nameof(IsYearMode));
         OnPropertyChanged(nameof(IsCustomMode));
+        OnPropertyChanged(nameof(IsPomodoroMode));
         OnPropertyChanged(nameof(ShowTaskButton));
         OnPropertyChanged(nameof(IsDayModeAndListMode));
         OnPropertyChanged(nameof(IsDayModeAndManualMode));
@@ -214,8 +233,9 @@ public partial class MainWindowViewModel
             return;
         }
 
-        // Month сейчас — заглушка, Year — чек-лист: пункты расписания им не нужны.
-        if (Mode is ScheduleMode.Month or ScheduleMode.Year)
+        // Month сейчас — заглушка, Year — чек-лист, Pomodoro — свой таймер:
+        // пункты расписания им не нужны.
+        if (Mode is ScheduleMode.Month or ScheduleMode.Year or ScheduleMode.Pomodoro)
         {
             Schedule.Clear();
             WeekDayHeaders.Clear();

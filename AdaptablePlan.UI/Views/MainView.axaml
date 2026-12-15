@@ -22,6 +22,7 @@
             <RadioButton Content="{DynamicResource Month}" IsChecked="{Binding IsMonthMode, Mode=TwoWay}" />
             <RadioButton Content="{DynamicResource Year}" IsChecked="{Binding IsYearMode, Mode=TwoWay}" />
             <RadioButton Content="{DynamicResource Custom}" IsChecked="{Binding IsCustomMode, Mode=TwoWay}" />
+            <RadioButton Content="{DynamicResource Pomodoro}" IsChecked="{Binding IsPomodoroMode, Mode=TwoWay}" />
             <ComboBox Margin="16,0,0,0" MinWidth="160"
                       IsEnabled="{Binding IsCustomMode}"
                       ItemsSource="{Binding CustomPageList}"

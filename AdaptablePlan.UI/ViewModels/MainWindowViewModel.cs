@@ -281,6 +281,7 @@ public partial class MainWindowViewModel : ViewModelBase
             StartWeekOnMonday = StartWeekOnMonday,
             DayStart = (DayStart ?? new TimeSpan(7, 0, 0)).ToString(@"hh\:mm"),
             SoundFile = SoundFile,
+            PomodoroType = PomodoroType,
         }.Save();
 
     public bool HasValidationMessage => !string.IsNullOrEmpty(ValidationMessage);
@@ -314,6 +315,8 @@ public partial class MainWindowViewModel : ViewModelBase
         AutoStartNextTask = settings.AutoStartNextTask;
         UsePopupWindows = settings.UsePopupWindows;
         StartWeekOnMonday = settings.StartWeekOnMonday;
+        if (!string.IsNullOrEmpty(settings.PomodoroType))
+            PomodoroType = settings.PomodoroType;
         if (TimeSpan.TryParse(settings.DayStart, out var dayStart))
             DayStart = dayStart;
         SoundFile = settings.SoundFile;
