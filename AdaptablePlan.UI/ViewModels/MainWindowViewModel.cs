@@ -27,12 +27,6 @@ public partial class MainWindowViewModel : ViewModelBase
     private DayOffset? _dayOffset;
     private Guid _runningTaskId;
 
-    // Событие старта текущей таски и момент её запуска: мгновенные
-    // старт/стоп (клики ради выделения) лавиной сдвигают весь день -
-    // при завершении раньше пары минут оба события откатываются.
-    private DayShiftEvent? _pendingStartEvent;
-    private DateTime _runningStartedAt;
-
     private static TaskTemplate MakeDefaultTask(string name, TaskType type, int durationMinutes, params TaskTimeVariant[] variants)
         => new()
         {
@@ -510,31 +504,36 @@ public partial class MainWindowViewModel : ViewModelBase
         return (ParseTime(expanded[0].Start), ParseTime(expanded[0].End));
     }
 
+    // Реальное время в минутах суток может отстоять от края таски больше чем
+    // на сутки (таска перешла через полночь, действие случилось уже после
+    // неё) - такую дельту приводим в диапазон ±12 часов, иначе событие
+    // сдвигает день на ±24 часа.
+    private static int WrapDelta(int delta)
+        => delta < -720 ? delta + 1440 : delta > 720 ? delta - 1440 : delta;
+
     private async Task StartSelectedTaskAsync(ScheduleItem item)
     {
+        // Сдвиги дня относятся к сегодняшнему план-дню; таска другого дня
+        // стартом ничего не сдвигает.
+        if (item.PlanDay != PlanToday)
+            return;
         var (baseStart, _) = BaseInterval(item);
         _runningTaskId = item.Template.Id;
         EnsureDayRecord();
 
         // Дельта считается арифметически: отображаемое время = база +
         // накопительный сдвиг. Парсить текст нельзя — при уходе за полночь
-        // он «завёрнут» (23:xx), и дельта улетает на ±7 часов (лавина сдвигов).
+        // он «завёрнут» (23:xx), и дельта улетает на часы (лавина сдвигов).
         // FixedTime события не пишет: он всегда идёт по своему времени и
         // ничего о сдвиге расписания не сообщает.
-        DayShiftEvent? added = null;
         if (baseStart != null && item.Template.Type != TaskType.FixedTime)
         {
             var baseMin = (int)baseStart.Value.TotalMinutes;
-            var delta = (int)DateTime.Now.TimeOfDay.TotalMinutes
-                - (baseMin + _dayOffset!.CumulativeShift(baseMin));
+            var delta = WrapDelta((int)DateTime.Now.TimeOfDay.TotalMinutes
+                - (baseMin + _dayOffset!.CumulativeShift(baseMin)));
             if (delta != 0)
-            {
-                added = new DayShiftEvent { TimeMinutes = baseMin, DeltaMinutes = delta };
-                _dayOffset.Events.Add(added);
-            }
+                _dayOffset.Events.Add(new DayShiftEvent { TimeMinutes = baseMin, DeltaMinutes = delta });
         }
-        _pendingStartEvent = added;
-        _runningStartedAt = DateTime.Now;
         RegenerateSchedule();
         await SaveDayOffsetAsync();
         StartTaskTimer(item);
@@ -553,28 +552,24 @@ public partial class MainWindowViewModel : ViewModelBase
 
         StopTaskTimer();
 
-        var (baseStart, baseEnd) = BaseInterval(item);
+        var (_, baseEnd) = BaseInterval(item);
         var nextIndex = Schedule.IndexOf(item) + 1;
         var next = nextIndex > 0 && nextIndex < Schedule.Count ? Schedule[nextIndex] : null;
 
         _runningTaskId = Guid.Empty;
         EnsureDayRecord();
-        var instant = DateTime.Now - _runningStartedAt < TimeSpan.FromMinutes(2);
-        if (instant && _pendingStartEvent != null)
-            _dayOffset!.Events.Remove(_pendingStartEvent);
-        _pendingStartEvent = null;
         MarkDone(item.Template.Id);
-        // Отображаемый конец = база конца + сдвиг, посчитанный по базовому
-        // старту (Expand двигает начало и конец одним сдвигом). Арифметика, не
-        // парсинг текста — иначе «завёрнутое» за полночь время даёт лавину.
+        // Отображаемый конец = база конца + накопительный сдвиг края конца
+        // (Expand двигает края по их собственным точкам). Арифметика, не
+        // парсинг текста - иначе «завёрнутое» за полночь время даёт лавину.
         // FixedTime события не пишет (см. StartSelectedTaskAsync).
-        if (baseEnd != null && baseStart != null && !instant && item.Template.Type != TaskType.FixedTime)
+        if (baseEnd != null && item.Template.Type != TaskType.FixedTime)
         {
-            var startMin = (int)baseStart.Value.TotalMinutes;
-            var delta = (int)DateTime.Now.TimeOfDay.TotalMinutes
-                - ((int)baseEnd.Value.TotalMinutes + _dayOffset!.CumulativeShift(startMin));
+            var endMin = (int)baseEnd.Value.TotalMinutes;
+            var delta = WrapDelta((int)DateTime.Now.TimeOfDay.TotalMinutes
+                - (endMin + _dayOffset!.CumulativeShift(endMin)));
             if (delta != 0)
-                _dayOffset.Events.Add(new DayShiftEvent { TimeMinutes = (int)baseEnd.Value.TotalMinutes, DeltaMinutes = delta });
+                _dayOffset.Events.Add(new DayShiftEvent { TimeMinutes = endMin, DeltaMinutes = delta });
         }
         RegenerateSchedule();
         await SaveDayOffsetAsync();
@@ -589,8 +584,6 @@ public partial class MainWindowViewModel : ViewModelBase
         if (AutoStartNextTask)
         {
             _runningTaskId = nextItem.Template.Id;
-            _runningStartedAt = DateTime.Now;
-            _pendingStartEvent = null;
             RegenerateSchedule();
             await SaveDayOffsetAsync();
             StartTaskTimer(nextItem);
@@ -622,6 +615,13 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         if (!item.IsToday)
             return;
+        // Галочка на идущей таске = завершение: события сдвига, таймер и
+        // автозапуск следующей - как у кнопки "Завершить задачу".
+        if (item.Template.Id == _runningTaskId && RunningItem() != null)
+        {
+            await FinishRunningTaskAsync();
+            return;
+        }
         EnsureDayRecord();
         if (!_dayOffset!.DoneTaskIds.Remove(item.Template.Id))
             _dayOffset.DoneTaskIds.Add(item.Template.Id);

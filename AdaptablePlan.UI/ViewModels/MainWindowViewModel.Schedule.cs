@@ -350,8 +350,11 @@ public partial class MainWindowViewModel
         }
         if (!byDate.TryGetValue(planToday, out var todayItems))
             return;
+        // Быстро выполненная таска (начал-завершил) и так отображается точкой -
+        // для неё это норма, уведомление только про таски, которые ещё делать.
         var collapsed = todayItems
             .Where(i => i.CustomSource == null && i.Template.Type != TaskType.FixedTime
+                && !i.IsDone
                 && i.StartTime.Length > 0 && i.StartTime == i.EndTime)
             .Select(i => (Template: i.Template, Zero: i, Fixed: FindFixedItem(todayItems, i.StartTime)))
             .Distinct()

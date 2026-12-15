@@ -113,12 +113,17 @@ public static class ScheduleExpander
                     // Сдвиг каждого края - по точке этого края: событие внутри
                     // интервала таски двигает конец отдельно (фактический конец
                     // завершённой таски всегда равен её событию завершения).
-                    var shiftStart = TimeSpan.FromMinutes(ShiftMinutes(s.Value, date, t, dayOffset));
-                    start = FormatTime(Normalize(s.Value + shiftStart));
+                    var shiftedStart = s.Value + TimeSpan.FromMinutes(ShiftMinutes(s.Value, date, t, dayOffset));
+                    start = FormatTime(Normalize(shiftedStart));
                     if (e != null)
                     {
-                        var shiftEnd = TimeSpan.FromMinutes(ShiftMinutes(e.Value, date, t, dayOffset));
-                        end = FormatTime(Normalize(e.Value + shiftEnd));
+                        var shiftedEnd = e.Value + TimeSpan.FromMinutes(ShiftMinutes(e.Value, date, t, dayOffset));
+                        // События между краями могут сжать интервал в ноль или
+                        // сделать его отрицательным - такой пункт схлопывается
+                        // в точку, а не растягивается через полночь.
+                        if (shiftedEnd <= shiftedStart)
+                            shiftedEnd = shiftedStart;
+                        end = FormatTime(Normalize(shiftedEnd));
                     }
                 }
             }
@@ -147,10 +152,10 @@ public static class ScheduleExpander
     // Пересечение сдвинутой таски с фиксированными тасками план-дня.
     // Строгий режим: у таски остаётся только то, что до фиксированной,
     // съеденное пропадает; начавшаяся уже внутри таска пропускается - точка
-    // на старте фиксированной. Обтекание (сжатие пропорционально): часть до
-    // фиксированной остаётся, съеденное пропадает, остаток встаёт сразу
-    // после конца фиксированной одним куском; целиком уехавшая внутрь -
-    // точка на старте фиксированной.
+    // на старте фиксированной. Обтекание: часть до фиксированной остаётся,
+    // съеденное пропадает, остаток встаёт сразу после конца фиксированной
+    // одним куском; целиком уехавшая внутрь встаёт целиком сразу после
+    // конца фиксированной, нулевой кусок остаётся точкой на её старте.
     public static List<(TimeSpan Start, TimeSpan End)> ResolveFixedOverlap(
         TimeSpan start, TimeSpan end, IReadOnlyList<(TimeSpan Start, TimeSpan End)> fixedIntervals, bool wrap)
     {
@@ -182,12 +187,21 @@ public static class ScheduleExpander
                     continue;
                 }
                 if (ps < fs)
+                {
+                    // Часть до фиксированной остаётся, съеденное пропадает.
                     pieces[i] = (ps, fs);
-                else
-                    pieces.RemoveAt(i);
+                    if (pe > fEnd)
+                        pieces.Add((fEnd, pe));
+                    continue;
+                }
+                pieces.RemoveAt(i);
                 if (pe > fEnd)
                     pieces.Add((fEnd, pe));
-                else if (pe > fs && ps >= fs)
+                else if (pe > ps)
+                    // Целиком уехавшая внутрь фиксированной встаёт целиком
+                    // сразу после её конца - длительность сохраняется.
+                    pieces.Add((fEnd, fEnd + (pe - ps)));
+                else
                     pieces.Add((fs, fs));
             }
         }
