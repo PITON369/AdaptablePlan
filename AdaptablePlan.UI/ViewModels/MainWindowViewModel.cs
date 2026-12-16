@@ -449,8 +449,17 @@ public partial class MainWindowViewModel : ViewModelBase
         if (_db == null)
             return;
 
-        LoadTemplates(_db.TaskTemplates.GetAllAsync().GetAwaiter().GetResult());
-        SetStatus("StatusRefreshed");
+        try
+        {
+            LoadTemplates(_db.TaskTemplates.GetAllAsync().GetAwaiter().GetResult());
+            SetStatus("StatusRefreshed");
+        }
+        catch
+        {
+            // сервер недоступен — данные остаются как есть, баннер про бэкап уже показан
+            IsServerDown = true;
+            SetStatus("StatusBackup");
+        }
     }
 
     // --- Start/Finish Task ---
