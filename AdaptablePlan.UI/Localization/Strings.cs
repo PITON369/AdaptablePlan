@@ -199,6 +199,7 @@ public static class Strings
 
         // Оверлей времени
         ["TimeIsUp"] = ("Time is up!", "Время вышло!"),
+        ["TimeUpNext"] = ("Next: {0}", "Дальше: {0}"),
 
         // Дефолтные сферы плана
         ["SphereProfession"] = ("Profession", "Профессия"),

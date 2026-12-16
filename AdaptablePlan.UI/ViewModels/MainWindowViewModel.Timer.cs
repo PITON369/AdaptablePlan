@@ -94,7 +94,15 @@ public partial class MainWindowViewModel
         }
         StopTaskTimer();
         SoundPlayer.Play(SoundFile);
-        TimeUpTaskName = RunningItem()?.Template.Name ?? string.Empty;
+        var item = RunningItem();
+        TimeUpTaskName = item?.Template.Name ?? string.Empty;
+        // Дальше: та же таска, что автозапустится после OK (FinishRunningTaskAsync).
+        if (AutoStartNextTask && item != null)
+        {
+            var nextIndex = Schedule.IndexOf(item) + 1;
+            if (nextIndex > 0 && nextIndex < Schedule.Count)
+                TimeUpTaskName += "\n" + Strings.Format("TimeUpNext", Schedule[nextIndex].Template.Name);
+        }
         _ = ShowMessageAsync(() => IsTimeUpOpen = true, Strings.Get("TimeIsUp"),
             TimeUpTaskName, OkTimeUpCommand);
     }
