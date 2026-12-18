@@ -23,6 +23,7 @@ namespace AdaptablePlan.UI.ViewModels;
 public partial class MainWindowViewModel : ViewModelBase
 {
     private readonly IAdaptablePlanDb? _db;
+    private readonly DbType _dbType;
     private string _sqlitePath = string.Empty;
     private DayOffset? _dayOffset;
     private Guid _runningTaskId;
@@ -298,6 +299,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public MainWindowViewModel(IAdaptablePlanDb db, DbType dbType, SqliteDbSettings sqliteSettings)
     {
         _db = db;
+        _dbType = dbType;
         _sqlitePath = sqliteSettings.DatabasePath;
         InitCommon();
         LoadFromDb(db, dbType);
@@ -449,17 +451,11 @@ public partial class MainWindowViewModel : ViewModelBase
         if (_db == null)
             return;
 
-        try
-        {
-            LoadTemplates(_db.TaskTemplates.GetAllAsync().GetAwaiter().GetResult());
+        // Полная перезагрузка: сервер мог вернуться после обрыва — при успехе
+        // снимается жёлтый баннер, при неудаче остаётся бэкап-режим.
+        LoadFromDb(_db, _dbType);
+        if (!IsServerDown && !IsDatabaseError)
             SetStatus("StatusRefreshed");
-        }
-        catch
-        {
-            // сервер недоступен — данные остаются как есть, баннер про бэкап уже показан
-            IsServerDown = true;
-            SetStatus("StatusBackup");
-        }
     }
 
     // --- Start/Finish Task ---
