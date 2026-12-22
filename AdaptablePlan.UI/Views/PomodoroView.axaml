@@ -13,7 +13,7 @@
             <Setter Property="MinHeight" Value="16" />
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+    <Grid RowDefinitions="Auto,Auto,*" Margin="0,0,0,8">
         <!-- Таймер: фаза, отсчёт, тип цикла, старт/стоп/пропуск -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
             <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold"
@@ -36,10 +36,16 @@
                     Command="{Binding SkipPomodoroPhaseCommand}" />
         </StackPanel>
 
-        <!-- Список задач: чекбокс, название, удаление; добавление внизу -->
-        <ScrollViewer Grid.Row="1">
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
+            <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{DynamicResource Tasks}" />
+            <TextBox Width="280" PlaceholderText="{DynamicResource NewItem}"
+                     Text="{Binding PomodoroNewTaskText, Mode=TwoWay}" />
+            <Button Content="{DynamicResource Add}" Command="{Binding AddPomodoroTaskCommand}" />
+        </StackPanel>
+
+        <!-- Список задач: чекбокс, название, удаление -->
+        <ScrollViewer Grid.Row="2">
             <StackPanel Spacing="4">
-                <TextBlock FontWeight="SemiBold" Text="{DynamicResource Tasks}" />
                 <ItemsControl ItemsSource="{Binding PomodoroPage.Entries}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:CustomEntryViewModel">
@@ -56,11 +62,5 @@
                 </ItemsControl>
             </StackPanel>
         </ScrollViewer>
-
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
-            <TextBox Width="280" PlaceholderText="{DynamicResource NewItem}"
-                     Text="{Binding PomodoroNewTaskText, Mode=TwoWay}" />
-            <Button Content="{DynamicResource Add}" Command="{Binding AddPomodoroTaskCommand}" />
-        </StackPanel>
     </Grid>
 </UserControl>
