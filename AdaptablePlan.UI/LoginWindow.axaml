@@ -1,0 +1,26 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:AdaptablePlan.UI.ViewModels"
+        mc:Ignorable="d" d:DesignWidth="360" d:DesignHeight="320"
+        x:DataType="vm:LoginViewModel"
+        x:Class="AdaptablePlan.UI.LoginWindow"
+        FontSize="{Binding FontSize}"
+        Title="AdaptablePlan" Width="360" SizeToContent="Height"
+        CanResize="False" WindowStartupLocation="CenterScreen"
+        Icon="avares://AdaptablePlan.UI/Assets/app.ico">
+    <StackPanel Margin="24" Spacing="8">
+        <TextBlock FontWeight="SemiBold" FontSize="18"
+                   Text="{Binding HeaderText}" Margin="0,0,0,8" />
+        <TextBlock Text="{DynamicResource LoginLabel}" />
+        <TextBox Text="{Binding Login, Mode=TwoWay}" />
+        <TextBlock Text="{DynamicResource PasswordLabel}" Margin="0,8,0,0" />
+        <TextBox Text="{Binding Password, Mode=TwoWay}" PasswordChar="●" />
+        <TextBlock Foreground="Red" TextWrapping="Wrap"
+                   IsVisible="{Binding HasError}"
+                   Text="{Binding ErrorMessage}" />
+        <Button Content="{Binding SubmitText}" HorizontalAlignment="Right"
+                Margin="0,12,0,0" Command="{Binding SubmitCommand}" />
+    </StackPanel>
+</Window>

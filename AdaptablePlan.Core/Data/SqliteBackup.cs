@@ -24,6 +24,7 @@ public static class SqliteBackup
         var entries = await source.ScheduleEntries.GetAllAsync(ct);
         var pages = await source.CustomPages.GetAllAsync(ct);
         var dayOffsets = await source.DayOffsets.GetAllAsync(ct);
+        var users = await source.Users.GetAllAsync(ct);
 
         using var target = new SQLiteAdaptablePlanDb(sqlitePath);
         await target.EnsureCreatedAsync(ct);
@@ -36,28 +37,47 @@ public static class SqliteBackup
             await target.CustomPages.InsertAsync(p, ct);
         foreach (var o in dayOffsets)
             await target.DayOffsets.InsertAsync(o, ct);
+        foreach (var u in users)
+            await target.Users.InsertAsync(u, ct);
 
         File.WriteAllText(stampPath, today);
     }
 
     // Загрузка из локальной SQLite-копии — fallback, когда сервер БД недоступен.
+    // Отдаёт данные владельца и старые записи без владельца (OwnerId == Guid.Empty);
+    // CustomPage видна ещё и если ею поделились с пользователем.
     // null = файла нет или в нём нет данных.
     public static async Task<(List<TaskTemplate> Templates, List<ScheduleEntry> Entries, List<CustomPage> Pages, List<DayOffset> DayOffsets)?> LoadFromSqliteAsync(
-        string sqlitePath, CancellationToken ct = default)
+        string sqlitePath, Guid ownerId, CancellationToken ct = default)
     {
         if (!File.Exists(sqlitePath))
             return null;
 
         using var db = new SQLiteAdaptablePlanDb(sqlitePath);
         await db.EnsureCreatedAsync(ct);
-        var templates = await db.TaskTemplates.GetAllAsync(ct);
-        var entries = await db.ScheduleEntries.GetAllAsync(ct);
-        var pages = await db.CustomPages.GetAllAsync(ct);
-        var dayOffsets = await db.DayOffsets.GetAllAsync(ct);
+        var templates = (await db.TaskTemplates.GetAllAsync(ct)).Where(e => IsOwned(e, ownerId)).ToList();
+        var entries = (await db.ScheduleEntries.GetAllAsync(ct)).Where(e => IsOwned(e, ownerId)).ToList();
+        var pages = (await db.CustomPages.GetAllAsync(ct))
+            .Where(p => IsOwned(p, ownerId) || p.SharedWithUserIds.Contains(ownerId)).ToList();
+        var dayOffsets = (await db.DayOffsets.GetAllAsync(ct)).Where(e => IsOwned(e, ownerId)).ToList();
         if (templates.Count == 0 && entries.Count == 0 && pages.Count == 0 && dayOffsets.Count == 0)
             return null;
 
-        return (templates.ToList(), entries.ToList(), pages.ToList(), dayOffsets.ToList());
+        return (templates, entries, pages, dayOffsets);
+    }
+
+    private static bool IsOwned(IOwnedEntity entity, Guid ownerId)
+        => entity.OwnerId == ownerId || entity.OwnerId == Guid.Empty;
+
+    // Пользователи из локальной копии — для входа, когда сервер недоступен.
+    public static async Task<List<User>> LoadUsersFromSqliteAsync(string sqlitePath, CancellationToken ct = default)
+    {
+        if (!File.Exists(sqlitePath))
+            return new List<User>();
+
+        using var db = new SQLiteAdaptablePlanDb(sqlitePath);
+        await db.EnsureCreatedAsync(ct);
+        return (await db.Users.GetAllAsync(ct)).ToList();
     }
 
     // Немедленная запись сдвига дня в локальную копию (INSERT OR REPLACE —

@@ -1,3 +1,4 @@
+using MongoDB.Bson.Serialization.Attributes;
 using System;
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -12,9 +13,11 @@ public enum TaskType
     OneTime
 }
 
-public partial class TaskTemplate : ObservableObject
+[BsonIgnoreExtraElements]
+public partial class TaskTemplate : ObservableObject, IOwnedEntity
 {
     public Guid Id { get; init; }
+    public Guid OwnerId { get; set; }
 
     [ObservableProperty]
     private string _name = string.Empty;

@@ -24,7 +24,7 @@ public partial class MainWindowViewModel
         OnPropertyChanged(string.Empty);
 
         // Имена дней живут в под-вьюмоделях записей Custom-страниц.
-        var pages = CustomPages.ToList();
+        var pages = CustomPages.Concat(SharedPages).ToList();
         if (YearPage != null)
             pages.Add(YearPage);
         if (MonthPage != null)

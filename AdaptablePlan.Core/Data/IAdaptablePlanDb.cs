@@ -14,6 +14,7 @@ public interface IAdaptablePlanDb
     IRepository<CustomPage> CustomPages { get; }
     IRepository<DayOffset> DayOffsets { get; }
     IRepository<PlanPage> PlanPages { get; }
+    IRepository<User> Users { get; }
 
     Task EnsureCreatedAsync(CancellationToken ct = default);
     Task ClearAsync(CancellationToken ct = default);

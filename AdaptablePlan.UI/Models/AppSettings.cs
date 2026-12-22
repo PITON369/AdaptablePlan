@@ -48,6 +48,16 @@ public class AppSettings
     // Свой звук окончания таски (.wav); пусто - стандартный системный.
     public string SoundFile { get; set; } = string.Empty;
 
+    // Заглушка входа: true - при старте автоматически входим под последним
+    // пользователем; false - показывать экран входа с паролем.
+    public bool AutoLogin { get; set; } = true;
+
+    // Id последнего вошедшего пользователя; пусто - показывать экран входа.
+    public Guid LastUserId { get; set; } = Guid.Empty;
+
+    // Токен сессии HTTP-API (режим DbType.Api) для авто-входа.
+    public string ApiToken { get; set; } = string.Empty;
+
     public ThemeVariant ToThemeVariant() => Theme switch
     {
         "Light" => ThemeVariant.Light,

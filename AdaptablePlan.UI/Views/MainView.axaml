@@ -22,11 +22,22 @@
             <RadioButton Content="{DynamicResource Month}" IsChecked="{Binding IsMonthMode, Mode=TwoWay}" />
             <RadioButton Content="{DynamicResource Year}" IsChecked="{Binding IsYearMode, Mode=TwoWay}" />
             <RadioButton Content="{DynamicResource Custom}" IsChecked="{Binding IsCustomMode, Mode=TwoWay}" />
+            <RadioButton Content="{DynamicResource Shared}" IsChecked="{Binding IsSharedMode, Mode=TwoWay}" />
             <RadioButton Content="{DynamicResource Pomodoro}" IsChecked="{Binding IsPomodoroMode, Mode=TwoWay}" />
             <ComboBox Margin="16,0,0,0" MinWidth="160"
                       IsEnabled="{Binding IsCustomMode}"
                       ItemsSource="{Binding CustomPageList}"
                       SelectedItem="{Binding SelectedCustomPage, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CustomPageViewModel">
+                        <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ComboBox MinWidth="160"
+                      IsEnabled="{Binding IsSharedMode}"
+                      ItemsSource="{Binding SharedPageList}"
+                      SelectedItem="{Binding SelectedSharedPage, Mode=TwoWay}">
                 <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:CustomPageViewModel">
                         <TextBlock Text="{Binding DisplayName}" />

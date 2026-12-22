@@ -1,3 +1,4 @@
+using MongoDB.Bson.Serialization.Attributes;
 using System;
 using System.Collections.Generic;
 
@@ -18,9 +19,13 @@ public enum PageViewType
 
 // Страница-таблица с планами (по аналогии с Excel-листом).
 // Slot 1..10 — фиксированные слоты Custom; Slot 0 — служебная страница Year.
-public class CustomPage
+[BsonIgnoreExtraElements]
+public class CustomPage : IOwnedEntity
 {
     public Guid Id { get; set; }
+    public Guid OwnerId { get; set; }
+    // Пользователи, которым владелец открыл доступ к странице.
+    public List<Guid> SharedWithUserIds { get; set; } = new();
     public int Slot { get; set; }
     public string Name { get; set; } = string.Empty;
     public PageViewType ViewType { get; set; }

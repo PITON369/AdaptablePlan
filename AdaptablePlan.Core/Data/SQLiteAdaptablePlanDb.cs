@@ -42,6 +42,7 @@ internal sealed class SQLiteAdaptablePlanDb : IAdaptablePlanDb, IDisposable
     private readonly Lazy<IRepository<CustomPage>> _customPages;
     private readonly Lazy<IRepository<DayOffset>> _dayOffsets;
     private readonly Lazy<IRepository<PlanPage>> _planPages;
+    private readonly Lazy<IRepository<User>> _users;
 
     public SQLiteAdaptablePlanDb(string dbPath)
     {
@@ -51,6 +52,7 @@ internal sealed class SQLiteAdaptablePlanDb : IAdaptablePlanDb, IDisposable
         _customPages = new(() => new SqliteRepository<CustomPage>(this, "CustomPages"));
         _dayOffsets = new(() => new SqliteRepository<DayOffset>(this, "DayOffsets"));
         _planPages = new(() => new SqliteRepository<PlanPage>(this, "PlanPages"));
+        _users = new(() => new SqliteRepository<User>(this, "Users"));
     }
 
     public IRepository<TaskTemplate> TaskTemplates => _taskTemplates.Value;
@@ -58,6 +60,7 @@ internal sealed class SQLiteAdaptablePlanDb : IAdaptablePlanDb, IDisposable
     public IRepository<CustomPage> CustomPages => _customPages.Value;
     public IRepository<DayOffset> DayOffsets => _dayOffsets.Value;
     public IRepository<PlanPage> PlanPages => _planPages.Value;
+    public IRepository<User> Users => _users.Value;
 
     public async Task EnsureCreatedAsync(CancellationToken ct = default)
     {
@@ -117,12 +120,23 @@ internal sealed class SQLiteAdaptablePlanDb : IAdaptablePlanDb, IDisposable
             """;
             await cmd.ExecuteNonQueryAsync(ct);
         }
+
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = """
+                CREATE TABLE IF NOT EXISTS Users (
+                    Id TEXT PRIMARY KEY,
+                    Body TEXT NOT NULL
+                )
+            """;
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
     }
 
     public async Task ClearAsync(CancellationToken ct = default)
     {
         var conn = Connection;
-        foreach (var table in new[] { "TaskTemplates", "ScheduleEntries", "CustomPages", "DayOffsets", "PlanPages" })
+        foreach (var table in new[] { "TaskTemplates", "ScheduleEntries", "CustomPages", "DayOffsets", "PlanPages", "Users" })
         {
             using var cmd = conn.CreateCommand();
             cmd.CommandText = $"DELETE FROM {table}";

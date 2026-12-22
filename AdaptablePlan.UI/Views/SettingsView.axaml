@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:AdaptablePlan.UI.ViewModels"
+             xmlns:models="using:AdaptablePlan.Core.Models"
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:converters="using:AdaptablePlan.UI.Converters"
              mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="400"
@@ -12,6 +13,7 @@
         <converters:ThemeDisplayConverter x:Key="ThemeDisplayConverter" />
         <converters:LanguageDisplayConverter x:Key="LanguageDisplayConverter" />
     </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Spacing="12" VerticalAlignment="Top" Margin="16">
         <TextBlock FontWeight="SemiBold" FontSize="18" Text="{DynamicResource SettingsHeader}" />
 
@@ -125,7 +127,68 @@
             </StackPanel>
         </StackPanel>
 
+        <StackPanel Spacing="8">
+            <TextBlock FontWeight="SemiBold" Text="{DynamicResource AccountSection}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock VerticalAlignment="Center" Text="{Binding CurrentUserLogin}" />
+                <Button Content="{DynamicResource Logout}"
+                        Command="{Binding LogoutCommand}" />
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Spacing="8" IsVisible="{Binding IsAdmin}">
+            <TextBlock FontWeight="SemiBold" Text="{DynamicResource UsersSection}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox Width="160" PlaceholderText="{DynamicResource LoginField}"
+                         Text="{Binding NewUserLogin, Mode=TwoWay}" />
+                <TextBox Width="160" PlaceholderText="{DynamicResource PasswordField}"
+                         PasswordChar="●"
+                         Text="{Binding NewUserPassword, Mode=TwoWay}" />
+                <Button Content="{DynamicResource AddUser}"
+                        Command="{Binding AddUserCommand}" />
+            </StackPanel>
+            <TextBlock Foreground="Red" TextWrapping="Wrap"
+                       Text="{Binding UserAdminMessage}"
+                       IsVisible="{Binding UserAdminMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ListBox Width="260" HorizontalAlignment="Left" MaxHeight="180"
+                     ItemsSource="{Binding Users}"
+                     SelectedItem="{Binding SelectedUser, Mode=TwoWay}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="models:User">
+                        <TextBlock Text="{Binding Login}" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="{DynamicResource DeleteUserAccount}"
+                        IsEnabled="{Binding CanDeleteSelectedUser}"
+                        Command="{Binding RequestDeleteUserAccountCommand}" />
+                <Button Content="{DynamicResource DeleteUserData}"
+                        IsEnabled="{Binding CanDeleteSelectedUser}"
+                        Command="{Binding RequestDeleteUserDataCommand}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8"
+                        IsVisible="{Binding ConfirmDeleteUserAccount}">
+                <TextBlock Text="{DynamicResource DeleteUserAccountConfirm}"
+                           VerticalAlignment="Center" />
+                <Button Content="{DynamicResource YesDelete}"
+                        Command="{Binding DeleteUserAccountCommand}" />
+                <Button Content="{DynamicResource Cancel}"
+                        Command="{Binding CancelDeleteUserCommand}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8"
+                        IsVisible="{Binding ConfirmDeleteUserData}">
+                <TextBlock Text="{DynamicResource DeleteUserDataConfirm}"
+                           VerticalAlignment="Center" />
+                <Button Content="{DynamicResource YesDelete}"
+                        Command="{Binding DeleteUserDataCommand}" />
+                <Button Content="{DynamicResource Cancel}"
+                        Command="{Binding CancelDeleteUserCommand}" />
+            </StackPanel>
+        </StackPanel>
+
         <Button Content="{DynamicResource Close}" HorizontalAlignment="Right"
                 Command="{Binding CloseSettingsCommand}" />
     </StackPanel>
+    </ScrollViewer>
 </UserControl>

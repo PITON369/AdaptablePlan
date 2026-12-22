@@ -16,9 +16,10 @@ public enum PlanPageKind
 // Экран "Планы" (цели и задачи): фиксированные секции-чеклисты, сферы
 // с вложенными пунктами, справочные списки и сетка 4 недель по дням.
 [BsonIgnoreExtraElements]
-public class PlanPage
+public class PlanPage : IOwnedEntity
 {
     public Guid Id { get; set; }
+    public Guid OwnerId { get; set; }
     public PlanPageKind Kind { get; set; }
     public List<PlanEntry> Learn { get; set; } = new();
     public List<PlanEntry> Improve { get; set; } = new();

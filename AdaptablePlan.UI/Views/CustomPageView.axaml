@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:AdaptablePlan.UI.ViewModels"
+             xmlns:models="using:AdaptablePlan.Core.Models"
              xmlns:views="using:AdaptablePlan.UI.Views"
              xmlns:converters="using:AdaptablePlan.UI.Converters"
              mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="500"
@@ -23,23 +24,49 @@
         </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="Auto,*,Auto">
-        <!-- Page name + type + Save/Edit/Clear -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-            <TextBox Width="200" Text="{Binding SelectedCustomPage.Name, Mode=TwoWay}" />
-            <ComboBox Width="110"
-                      ItemsSource="{Binding SelectedCustomPage.ViewTypes}"
-                      SelectedItem="{Binding SelectedCustomPage.ViewType, Mode=TwoWay}">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding Converter={StaticResource PageViewTypeDisplayConverter}}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-            <Button Content="{DynamicResource Save}" Command="{Binding SaveSelectedPageCommand}" />
-            <!-- Edit виден только в отчёте: возвращает к редактированию -->
-            <Button Content="{DynamicResource Edit}" Command="{Binding EditCustomPageCommand}"
-                    IsVisible="{Binding !IsCustomEditor}" />
-            <Button Content="{DynamicResource Clear}" Command="{Binding ClearSelectedPageCommand}" />
+        <!-- Page name + type + Save/Edit/Clear, under it the sharing row -->
+        <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox Width="200" Text="{Binding ActiveCustomPage.Name, Mode=TwoWay}" />
+                <ComboBox Width="110"
+                          ItemsSource="{Binding ActiveCustomPage.ViewTypes}"
+                          SelectedItem="{Binding ActiveCustomPage.ViewType, Mode=TwoWay}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Converter={StaticResource PageViewTypeDisplayConverter}}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Content="{DynamicResource Save}" Command="{Binding SaveSelectedPageCommand}" />
+                <!-- Edit виден только в отчёте: возвращает к редактированию -->
+                <Button Content="{DynamicResource Edit}" Command="{Binding EditCustomPageCommand}"
+                        IsVisible="{Binding !IsCustomEditor}" />
+                <Button Content="{DynamicResource Clear}" Command="{Binding ClearSelectedPageCommand}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8"
+                        IsVisible="{Binding CanShareActivePage}">
+                <TextBlock VerticalAlignment="Center" Text="{DynamicResource ShareWith}" />
+                <TextBox Width="140" Text="{Binding ShareLogin, Mode=TwoWay}"
+                         PlaceholderText="{DynamicResource LoginLabel}" />
+                <Button Content="{DynamicResource Share}" Command="{Binding ShareActivePageCommand}" />
+                <TextBlock VerticalAlignment="Center" Foreground="Red" Text="{Binding ShareError}"
+                           IsVisible="{Binding ShareError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <ItemsControl ItemsSource="{Binding SharedWithUsers}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="4" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:User">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Login}" />
+                                <Button Content="✕" Padding="4,0" Click="OnUnshareClick" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
         </StackPanel>
 
         <!-- Editor: type-specific editing UI; Note занимает всю высоту -->
@@ -51,8 +78,8 @@
                        IsVisible="{Binding CustomConflictText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
             <!-- Day: timed entries -->
-            <StackPanel IsVisible="{Binding SelectedCustomPage.IsDayView}" Spacing="4">
-                <ListBox ItemsSource="{Binding SelectedCustomPage.Entries}"
+            <StackPanel IsVisible="{Binding ActiveCustomPage.IsDayView}" Spacing="4">
+                <ListBox ItemsSource="{Binding ActiveCustomPage.Entries}"
                          Grid.IsSharedSizeScope="True">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:CustomEntryViewModel">
@@ -93,8 +120,8 @@
             </StackPanel>
 
             <!-- Week: flat list with the day of each entry -->
-            <StackPanel IsVisible="{Binding SelectedCustomPage.IsWeekView}" Spacing="4">
-                <ListBox ItemsSource="{Binding SelectedCustomPage.Entries}"
+            <StackPanel IsVisible="{Binding ActiveCustomPage.IsWeekView}" Spacing="4">
+                <ListBox ItemsSource="{Binding ActiveCustomPage.Entries}"
                          Grid.IsSharedSizeScope="True">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:CustomEntryViewModel">
@@ -140,14 +167,14 @@
             </StackPanel>
 
             <!-- Month: placeholder (will follow the user's Excel template) -->
-            <TextBlock IsVisible="{Binding SelectedCustomPage.IsMonthView}"
+            <TextBlock IsVisible="{Binding ActiveCustomPage.IsMonthView}"
                        HorizontalAlignment="Left" Margin="0,16,0,0"
                        FontSize="16" Opacity="0.6"
                        Text="{DynamicResource MonthPlaceholder}" />
 
             <!-- List / Year: checklist -->
-            <StackPanel IsVisible="{Binding SelectedCustomPage.IsChecklistView}" Spacing="4">
-                <ItemsControl ItemsSource="{Binding SelectedCustomPage.Entries}">
+            <StackPanel IsVisible="{Binding ActiveCustomPage.IsChecklistView}" Spacing="4">
+                <ItemsControl ItemsSource="{Binding ActiveCustomPage.Entries}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:CustomEntryViewModel">
                             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,1">
@@ -166,9 +193,9 @@
             </StackPanel>
 
             <!-- Note: plain multiline text, растягивается до низа страницы -->
-            <Grid Grid.Row="1" IsVisible="{Binding SelectedCustomPage.IsNoteView}" RowDefinitions="*,Auto">
+            <Grid Grid.Row="1" IsVisible="{Binding ActiveCustomPage.IsNoteView}" RowDefinitions="*,Auto">
                 <TextBox AcceptsReturn="True" TextWrapping="Wrap"
-                         Text="{Binding SelectedCustomPage.NoteText, Mode=TwoWay}" />
+                         Text="{Binding ActiveCustomPage.NoteText, Mode=TwoWay}" />
                 <Button Grid.Row="1" Margin="0,4,0,0" HorizontalAlignment="Left"
                         Content="{DynamicResource Save}" Command="{Binding SaveSelectedPageCommand}" />
             </Grid>
@@ -176,10 +203,10 @@
 
         <!-- Display: the same templates as the main modes, fed with the page's data -->
         <StackPanel Grid.Row="2" IsVisible="{Binding !IsCustomEditor}" Spacing="4" Margin="0,8,0,0">
-            <views:DayView IsVisible="{Binding SelectedCustomPage.IsDayView}" />
-            <views:WeekView IsVisible="{Binding SelectedCustomPage.IsWeekView}" />
-            <views:MonthView IsVisible="{Binding SelectedCustomPage.IsMonthView}" />
-            <views:YearView IsVisible="{Binding SelectedCustomPage.IsChecklistView}" />
+            <views:DayView IsVisible="{Binding ActiveCustomPage.IsDayView}" />
+            <views:WeekView IsVisible="{Binding ActiveCustomPage.IsWeekView}" />
+            <views:MonthView IsVisible="{Binding ActiveCustomPage.IsMonthView}" />
+            <views:YearView IsVisible="{Binding ActiveCustomPage.IsChecklistView}" />
         </StackPanel>
     </Grid>
 </UserControl>

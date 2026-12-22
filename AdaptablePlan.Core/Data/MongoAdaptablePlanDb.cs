@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace AdaptablePlan.Core.Data;
 
-internal sealed class MongoAdaptablePlanDb : IAdaptablePlanDb
+public sealed class MongoAdaptablePlanDb : IAdaptablePlanDb
 {
     private static readonly object _lock = new();
     private static bool _conventionsRegistered;
@@ -22,6 +22,7 @@ internal sealed class MongoAdaptablePlanDb : IAdaptablePlanDb
     private readonly Lazy<IRepository<CustomPage>> _customPages;
     private readonly Lazy<IRepository<DayOffset>> _dayOffsets;
     private readonly Lazy<IRepository<PlanPage>> _planPages;
+    private readonly Lazy<IRepository<User>> _users;
 
     public MongoAdaptablePlanDb(MongoDbSettings settings)
     {
@@ -35,6 +36,7 @@ internal sealed class MongoAdaptablePlanDb : IAdaptablePlanDb
         _customPages = new(() => new MongoRepository<CustomPage>(_database.GetCollection<CustomPage>("CustomPages")));
         _dayOffsets = new(() => new MongoRepository<DayOffset>(_database.GetCollection<DayOffset>("DayOffsets")));
         _planPages = new(() => new MongoRepository<PlanPage>(_database.GetCollection<PlanPage>("PlanPages")));
+        _users = new(() => new MongoRepository<User>(_database.GetCollection<User>("Users")));
     }
 
     public IRepository<TaskTemplate> TaskTemplates => _taskTemplates.Value;
@@ -42,6 +44,7 @@ internal sealed class MongoAdaptablePlanDb : IAdaptablePlanDb
     public IRepository<CustomPage> CustomPages => _customPages.Value;
     public IRepository<DayOffset> DayOffsets => _dayOffsets.Value;
     public IRepository<PlanPage> PlanPages => _planPages.Value;
+    public IRepository<User> Users => _users.Value;
 
     public Task EnsureCreatedAsync(CancellationToken ct = default)
         => Task.CompletedTask;
@@ -58,6 +61,8 @@ internal sealed class MongoAdaptablePlanDb : IAdaptablePlanDb
             .DeleteManyAsync(FilterDefinition<DayOffset>.Empty, ct);
         await _database.GetCollection<PlanPage>("PlanPages")
             .DeleteManyAsync(FilterDefinition<PlanPage>.Empty, ct);
+        await _database.GetCollection<User>("Users")
+            .DeleteManyAsync(FilterDefinition<User>.Empty, ct);
     }
 
     private static void EnsureConventionsRegistered()

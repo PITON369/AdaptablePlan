@@ -6,5 +6,6 @@ namespace AdaptablePlan.Core.Settings;
 public enum DbType
 {
     Sqlite,
-    MongoDb
+    MongoDb,
+    Api
 }

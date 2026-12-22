@@ -18,6 +18,7 @@ packages/
 # IDE settings (personal)
 .idea/
 .vscode/tasks.json
+**/Properties/launchSettings.json
 
 # OS
 .DS_Store
@@ -39,3 +40,6 @@ appsettings.json
 # Working scripts
 /working_scripts/
 /_claude/
+
+# Distribution build
+/dist/

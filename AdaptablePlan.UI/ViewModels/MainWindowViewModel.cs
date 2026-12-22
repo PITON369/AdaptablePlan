@@ -1,5 +1,6 @@
 using AdaptablePlan.Core.Data;
 using AdaptablePlan.Core.Models;
+using AdaptablePlan.Core.Security;
 using AdaptablePlan.Core.Settings;
 using AdaptablePlan.UI.Localization;
 using AdaptablePlan.UI.Models;
@@ -25,6 +26,10 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IAdaptablePlanDb? _db;
     private readonly DbType _dbType;
     private string _sqlitePath = string.Empty;
+    private readonly Guid _userId;
+    private readonly User? _currentUser;
+    private readonly IAuthService? _auth;
+    private readonly Action? _logout;
     private DayOffset? _dayOffset;
     private Guid _runningTaskId;
 
@@ -268,22 +273,25 @@ public partial class MainWindowViewModel : ViewModelBase
                 window.RequestedThemeVariant = app.RequestedThemeVariant;
     }
 
+    // Перечитываем файл, чтобы не затереть поля логина (LastUserId/AutoLogin),
+    // которые вьюмодель не держит.
     private void SaveAppearance()
-        => new Models.AppSettings
-        {
-            FontSize = FontSize,
-            Theme = Theme,
-            Language = Language,
-            HideUnshiftedTime = HideUnshiftedTime,
-            WrapAroundFixedTasks = WrapAroundFixedTasks,
-            OrderByShiftedTime = OrderByShiftedTime,
-            AutoStartNextTask = AutoStartNextTask,
-            UsePopupWindows = UsePopupWindows,
-            StartWeekOnMonday = StartWeekOnMonday,
-            DayStart = (DayStart ?? new TimeSpan(7, 0, 0)).ToString(@"hh\:mm"),
-            SoundFile = SoundFile,
-            PomodoroType = PomodoroType,
-        }.Save();
+    {
+        var settings = Models.AppSettings.Load();
+        settings.FontSize = FontSize;
+        settings.Theme = Theme;
+        settings.Language = Language;
+        settings.HideUnshiftedTime = HideUnshiftedTime;
+        settings.WrapAroundFixedTasks = WrapAroundFixedTasks;
+        settings.OrderByShiftedTime = OrderByShiftedTime;
+        settings.AutoStartNextTask = AutoStartNextTask;
+        settings.UsePopupWindows = UsePopupWindows;
+        settings.StartWeekOnMonday = StartWeekOnMonday;
+        settings.DayStart = (DayStart ?? new TimeSpan(7, 0, 0)).ToString(@"hh\:mm");
+        settings.SoundFile = SoundFile;
+        settings.PomodoroType = PomodoroType;
+        settings.Save();
+    }
 
     public bool HasValidationMessage => !string.IsNullOrEmpty(ValidationMessage);
 
@@ -296,14 +304,23 @@ public partial class MainWindowViewModel : ViewModelBase
         ApplyPlanPages(DefaultPlanPages());
     }
 
-    public MainWindowViewModel(IAdaptablePlanDb db, DbType dbType, SqliteDbSettings sqliteSettings)
+    public MainWindowViewModel(IAdaptablePlanDb db, DbType dbType, SqliteDbSettings sqliteSettings,
+        User currentUser, IAuthService auth, Action? logout = null)
     {
         _db = db;
         _dbType = dbType;
         _sqlitePath = sqliteSettings.DatabasePath;
+        _userId = currentUser.Id;
+        _currentUser = currentUser;
+        _auth = auth;
+        _logout = logout;
         InitCommon();
+        LoadUsers();
         LoadFromDb(db, dbType);
     }
+
+    private string DayOffsetId
+        => _userId == Guid.Empty ? "day-offset" : $"day-offset:{_userId}";
 
     private void InitCommon()
     {
@@ -394,7 +411,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             try
             {
-                var backup = SqliteBackup.LoadFromSqliteAsync(_sqlitePath).GetAwaiter().GetResult();
+                var backup = SqliteBackup.LoadFromSqliteAsync(_sqlitePath, _userId).GetAwaiter().GetResult();
                 if (backup != null)
                 {
                     LoadTemplates(backup.Value.Templates);
@@ -469,7 +486,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         // В отчёте Custom-страницы механика сдвигов дня (DayOffset) неприменима —
         // кнопка показана для одинакового вида, но ничего не делает.
-        if (Mode == ScheduleMode.Custom && !IsCustomEditor)
+        if (Mode is ScheduleMode.Custom or ScheduleMode.Shared && !IsCustomEditor)
             return;
         if (_runningTaskId != Guid.Empty)
             await FinishRunningTaskAsync();
@@ -616,7 +633,7 @@ public partial class MainWindowViewModel : ViewModelBase
             item.IsDone = item.CustomSource.IsDone;
             var page = YearPage != null && YearPage.Model.Entries.Contains(item.CustomSource)
                 ? YearPage
-                : CustomPages.FirstOrDefault(p => p.Model.Entries.Contains(item.CustomSource));
+                : CustomPages.Concat(SharedPages).FirstOrDefault(p => p.Model.Entries.Contains(item.CustomSource));
             if (page != null)
                 SaveCustomPage(page);
             return;
@@ -643,7 +660,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         var today = PlanToday.ToString("yyyy-MM-dd");
         if (_dayOffset == null || _dayOffset.Date != today)
-            _dayOffset = new DayOffset { Date = today };
+            _dayOffset = new DayOffset { Id = DayOffsetId, Date = today };
     }
 
     private async Task SaveDayOffsetAsync()
@@ -706,6 +723,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void RestoreDayState()
     {
+        if (_dayOffset != null)
+        {
+            _dayOffset.Id = DayOffsetId;
+            if (_dayOffset.OwnerId == Guid.Empty)
+                _dayOffset.OwnerId = _userId;
+        }
         if (_dayOffset != null && _dayOffset.Date == PlanToday.ToString("yyyy-MM-dd"))
             _runningTaskId = _dayOffset.RunningTaskId;
         RegenerateSchedule();

@@ -42,7 +42,7 @@ public partial class MainView : UserControl
             ScheduleMode.Week => new WeekView(),
             ScheduleMode.Month => new PlanView(),
             ScheduleMode.Year => new PlanView(),
-            ScheduleMode.Custom => new CustomPageView(),
+            ScheduleMode.Custom or ScheduleMode.Shared => new CustomPageView(),
             ScheduleMode.Pomodoro => new PomodoroView(),
             _ => new DayView(),
         };

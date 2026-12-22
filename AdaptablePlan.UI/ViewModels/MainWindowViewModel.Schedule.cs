@@ -54,6 +54,12 @@ public partial class MainWindowViewModel
         set { if (value) Mode = ScheduleMode.Custom; }
     }
 
+    public bool IsSharedMode
+    {
+        get => Mode == ScheduleMode.Shared;
+        set { if (value) Mode = ScheduleMode.Shared; }
+    }
+
     public bool IsPomodoroMode
     {
         get => Mode == ScheduleMode.Pomodoro;
@@ -76,7 +82,7 @@ public partial class MainWindowViewModel
     // режим Day и Custom-страница вида «день».
     public bool ShowTaskButton
         => Mode == ScheduleMode.Day
-           || (Mode == ScheduleMode.Custom && SelectedCustomPage?.IsDayView == true);
+           || (Mode is ScheduleMode.Custom or ScheduleMode.Shared && ActiveCustomPage?.IsDayView == true);
 
     // Edit/Delete работают только с настоящими пунктами расписания;
     // обёртки записей Custom-страниц не редактируются через эти кнопки.
@@ -95,7 +101,10 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(IsMonthMode));
         OnPropertyChanged(nameof(IsYearMode));
         OnPropertyChanged(nameof(IsCustomMode));
+        OnPropertyChanged(nameof(IsSharedMode));
         OnPropertyChanged(nameof(IsPomodoroMode));
+        OnPropertyChanged(nameof(ActiveCustomPage));
+        OnPropertyChanged(nameof(CanShareActivePage));
         OnPropertyChanged(nameof(ShowTaskButton));
         OnPropertyChanged(nameof(IsDayModeAndListMode));
         OnPropertyChanged(nameof(IsDayModeAndManualMode));
@@ -104,6 +113,11 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(ChecklistTitle));
         OnPropertyChanged(nameof(CurrentPlanTitle));
         OnPropertyChanged(nameof(PlanWeeks));
+        if (value is ScheduleMode.Custom or ScheduleMode.Shared)
+        {
+            IsCustomEditor = ShouldEdit(ActiveCustomPage);
+            RefreshShareUsers();
+        }
         RebuildMonthPlanGrid();
         RegenerateSchedule();
     }
@@ -224,7 +238,7 @@ public partial class MainWindowViewModel
     {
         // Отчёт Custom-страницы: те же шаблоны вьюх (DayView/WeekView), но
         // данные — записи страницы, а не расписание шаблонов задач.
-        if (Mode == ScheduleMode.Custom && !IsCustomEditor)
+        if (Mode is ScheduleMode.Custom or ScheduleMode.Shared && !IsCustomEditor)
         {
             Schedule.Clear();
             WeekDayHeaders.Clear();
@@ -408,7 +422,7 @@ public partial class MainWindowViewModel
     // общий BuildWeekGrid с датами текущей недели по дню недели записи.
     private void BuildCustomDisplay()
     {
-        var page = SelectedCustomPage;
+        var page = ActiveCustomPage;
         if (page == null)
             return;
 

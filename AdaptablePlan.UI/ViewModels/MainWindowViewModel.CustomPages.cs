@@ -30,6 +30,19 @@ public partial class MainWindowViewModel
     [ObservableProperty]
     private CustomPageViewModel? _selectedCustomPage;
 
+    // Страницы других пользователей, которыми с нами поделились (режим Shared).
+    public ObservableCollection<CustomPageViewModel> SharedPages { get; } = new();
+
+    public ObservableCollection<CustomPageViewModel> SharedPageList { get; } = new();
+
+    [ObservableProperty]
+    private CustomPageViewModel? _selectedSharedPage;
+
+    // Страница, с которой работает CustomPageView: своя в режиме Custom,
+    // расшаренная в режиме Shared.
+    public CustomPageViewModel? ActiveCustomPage
+        => Mode == ScheduleMode.Shared ? SelectedSharedPage : SelectedCustomPage;
+
     // Custom-режим: true — редактор страницы, false — отчёт (шаблон вида с
     // данными страницы). Пустая страница и Note всегда открываются в редакторе.
     [ObservableProperty]
@@ -63,11 +76,30 @@ public partial class MainWindowViewModel
 
     partial void OnSelectedCustomPageChanged(CustomPageViewModel? value)
     {
-        IsCustomEditor = ShouldEdit(value);
+        if (Mode != ScheduleMode.Shared)
+            IsCustomEditor = ShouldEdit(value);
+        OnPropertyChanged(nameof(ActiveCustomPage));
+        OnPropertyChanged(nameof(CanShareActivePage));
         OnPropertyChanged(nameof(CustomConflictText));
         OnPropertyChanged(nameof(ShowTaskButton));
         OnPropertyChanged(nameof(ChecklistEntries));
         OnPropertyChanged(nameof(ChecklistTitle));
+        RefreshShareUsers();
+        RegenerateSchedule();
+    }
+
+    partial void OnSelectedSharedPageChanged(CustomPageViewModel? value)
+    {
+        if (Mode != ScheduleMode.Shared)
+            return;
+        IsCustomEditor = ShouldEdit(value);
+        OnPropertyChanged(nameof(ActiveCustomPage));
+        OnPropertyChanged(nameof(CanShareActivePage));
+        OnPropertyChanged(nameof(CustomConflictText));
+        OnPropertyChanged(nameof(ShowTaskButton));
+        OnPropertyChanged(nameof(ChecklistEntries));
+        OnPropertyChanged(nameof(ChecklistTitle));
+        RefreshShareUsers();
         RegenerateSchedule();
     }
 
@@ -124,6 +156,8 @@ public partial class MainWindowViewModel
     {
         CustomPages.Clear();
         CustomPageList.Clear();
+        SharedPages.Clear();
+        SharedPageList.Clear();
         YearPage = null;
         MonthPage = null;
         PomodoroPage = null;
@@ -137,11 +171,15 @@ public partial class MainWindowViewModel
                 if (e.PropertyName != nameof(CustomPageViewModel.IsDayView))
                     return;
                 OnPropertyChanged(nameof(ShowTaskButton));
-                IsCustomEditor = ShouldEdit(vm);
+                if (ReferenceEquals(vm, ActiveCustomPage))
+                    IsCustomEditor = ShouldEdit(vm);
                 OnPropertyChanged(nameof(ChecklistEntries));
                 OnPropertyChanged(nameof(ChecklistTitle));
             };
-            if (p.Slot == 0)
+            var isShared = _userId != Guid.Empty && p.OwnerId != Guid.Empty && p.OwnerId != _userId;
+            if (isShared)
+                SharedPages.Add(vm);
+            else if (p.Slot == 0)
                 YearPage = vm;
             else if (p.Slot == -1)
                 MonthPage = vm;
@@ -153,11 +191,17 @@ public partial class MainWindowViewModel
 
         foreach (var page in CustomPages)
             CustomPageList.Add(page);
+        foreach (var page in SharedPages)
+            SharedPageList.Add(page);
 
         OnPropertyChanged(nameof(YearPage));
         OnPropertyChanged(nameof(MonthPage));
         OnPropertyChanged(nameof(PomodoroPage));
         SelectedCustomPage = CustomPages.FirstOrDefault();
+        SelectedSharedPage = SharedPages.FirstOrDefault();
+        OnPropertyChanged(nameof(ActiveCustomPage));
+        OnPropertyChanged(nameof(CanShareActivePage));
+        RefreshShareUsers();
     }
 
     private void SaveCustomPage(CustomPageViewModel page)
@@ -170,10 +214,10 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private void SaveSelectedPage()
     {
-        if (SelectedCustomPage == null)
+        if (ActiveCustomPage == null)
             return;
-        SelectedCustomPage.Save();
-        if (SelectedCustomPage.Model.ViewType != PageViewType.Note)
+        ActiveCustomPage.Save();
+        if (ActiveCustomPage.Model.ViewType != PageViewType.Note)
             IsCustomEditor = false;
     }
 
@@ -185,12 +229,12 @@ public partial class MainWindowViewModel
     public string ChecklistTitle
         => Mode == ScheduleMode.Month ? Strings.Get("PlansForMonth")
          : Mode == ScheduleMode.Year ? Strings.Get("PlansForYear")
-         : SelectedCustomPage?.DisplayName ?? string.Empty;
+         : ActiveCustomPage?.DisplayName ?? string.Empty;
 
     public ObservableCollection<CustomEntryViewModel>? ChecklistEntries
         => Mode == ScheduleMode.Month ? MonthPage?.Entries
          : Mode == ScheduleMode.Year ? YearPage?.Entries
-         : Mode == ScheduleMode.Custom ? SelectedCustomPage?.Entries
+         : Mode is ScheduleMode.Custom or ScheduleMode.Shared ? ActiveCustomPage?.Entries
          : null;
 
     [RelayCommand]
@@ -203,8 +247,8 @@ public partial class MainWindowViewModel
             MonthPage.AddEntry(name, string.Empty, string.Empty, DateTime.Today.DayOfWeek);
         else if (Mode == ScheduleMode.Year && YearPage != null)
             YearPage.AddEntry(name, string.Empty, string.Empty, DateTime.Today.DayOfWeek);
-        else if (Mode == ScheduleMode.Custom && SelectedCustomPage != null)
-            SelectedCustomPage.AddEntry(name, string.Empty, string.Empty, DateTime.Today.DayOfWeek);
+        else if (Mode is ScheduleMode.Custom or ScheduleMode.Shared && ActiveCustomPage != null)
+            ActiveCustomPage.AddEntry(name, string.Empty, string.Empty, DateTime.Today.DayOfWeek);
         NewChecklistText = string.Empty;
     }
 
@@ -212,21 +256,21 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private void ClearSelectedPage()
     {
-        if (SelectedCustomPage == null)
+        if (ActiveCustomPage == null)
             return;
-        SelectedCustomPage.Clear();
-        IsCustomEditor = ShouldEdit(SelectedCustomPage);
+        ActiveCustomPage.Clear();
+        IsCustomEditor = ShouldEdit(ActiveCustomPage);
     }
 
     [RelayCommand]
     private void AddCustomEntry()
     {
         var name = NewCustomEntryText.Trim();
-        if (SelectedCustomPage == null || name.Length == 0)
+        if (ActiveCustomPage == null || name.Length == 0)
             return;
         // День из комбобокса нужен виду Week; в остальных видах день не важен.
-        var day = SelectedCustomPage.IsWeekView ? NewCustomEntryDay : DateTime.Today.DayOfWeek;
-        SelectedCustomPage.AddEntry(name, NewCustomEntryStart.Trim(), NewCustomEntryEnd.Trim(), day);
+        var day = ActiveCustomPage.IsWeekView ? NewCustomEntryDay : DateTime.Today.DayOfWeek;
+        ActiveCustomPage.AddEntry(name, NewCustomEntryStart.Trim(), NewCustomEntryEnd.Trim(), day);
         NewCustomEntryText = string.Empty;
         NewCustomEntryStart = string.Empty;
         NewCustomEntryEnd = string.Empty;
@@ -237,11 +281,99 @@ public partial class MainWindowViewModel
     {
         if (entry == null)
             return;
-        // Страница-владелец известна записи; ищем её среди слотов, Month и Year.
+        // Страница-владелец известна записи; ищем её среди слотов, Shared, Month и Year.
         (MonthPage != null && MonthPage.Entries.Contains(entry) ? MonthPage
             : YearPage != null && YearPage.Entries.Contains(entry) ? YearPage
-            : CustomPages.FirstOrDefault(p => p.Entries.Contains(entry)))?.RemoveEntry(entry);
+            : CustomPages.Concat(SharedPages).FirstOrDefault(p => p.Entries.Contains(entry)))?.RemoveEntry(entry);
         OnPropertyChanged(nameof(CustomConflictText));
+    }
+
+    // Раздел "поделиться" виден только у своей Custom-страницы.
+    public bool CanShareActivePage
+        => Mode == ScheduleMode.Custom && ActiveCustomPage != null
+           && _userId != Guid.Empty && ActiveCustomPage.Model.OwnerId == _userId;
+
+    public ObservableCollection<User> SharedWithUsers { get; } = new();
+
+    [ObservableProperty]
+    private string _shareLogin = string.Empty;
+
+    [ObservableProperty]
+    private string _shareError = string.Empty;
+
+    private void RefreshShareUsers()
+    {
+        SharedWithUsers.Clear();
+        ShareError = string.Empty;
+        var page = ActiveCustomPage;
+        if (page == null)
+            return;
+        foreach (var id in page.Model.SharedWithUserIds)
+        {
+            var user = _allUsers.FirstOrDefault(u => u.Id == id);
+            if (user == null && _db != null)
+            {
+                try
+                {
+                    user = _db.Users.GetByIdAsync(id).GetAwaiter().GetResult();
+                }
+                catch
+                {
+                    user = null;
+                }
+                if (user != null)
+                    _allUsers.Add(user);
+            }
+            if (user != null)
+                SharedWithUsers.Add(user);
+        }
+    }
+
+    [RelayCommand]
+    private void ShareActivePage()
+    {
+        ShareError = string.Empty;
+        var page = ActiveCustomPage;
+        if (page == null || _db == null || _auth == null)
+            return;
+        var login = ShareLogin.Trim();
+        if (login.Length == 0)
+            return;
+        User? user;
+        try
+        {
+            user = _auth.FindUserByLoginAsync(login).GetAwaiter().GetResult();
+        }
+        catch
+        {
+            user = null;
+        }
+        if (user == null || user.Id == _userId)
+        {
+            ShareError = Strings.Format("ShareUserNotFound", login);
+            return;
+        }
+        if (!page.Model.SharedWithUserIds.Contains(user.Id))
+        {
+            page.Model.SharedWithUserIds.Add(user.Id);
+            _db.CustomPages.UpdateAsync(page.Model).GetAwaiter().GetResult();
+        }
+        if (!_allUsers.Any(u => u.Id == user.Id))
+            _allUsers.Add(user);
+        ShareLogin = string.Empty;
+        RefreshShareUsers();
+    }
+
+    [RelayCommand]
+    private void UnshareUser(User? user)
+    {
+        var page = ActiveCustomPage;
+        if (page == null || user == null || _db == null)
+            return;
+        if (!page.Model.SharedWithUserIds.Remove(user.Id))
+            return;
+        _db.CustomPages.UpdateAsync(page.Model).GetAwaiter().GetResult();
+        RefreshShareUsers();
     }
 
     // Список задач помидорного режима: служебная страница PomodoroPage (Slot -2).
@@ -268,8 +400,8 @@ public partial class MainWindowViewModel
     {
         get
         {
-            var page = SelectedCustomPage;
-            if (page == null || Mode != ScheduleMode.Custom)
+            var page = ActiveCustomPage;
+            if (page == null || Mode is not (ScheduleMode.Custom or ScheduleMode.Shared))
                 return string.Empty;
             if (page.Model.ViewType is PageViewType.List or PageViewType.Note or PageViewType.Month or PageViewType.Year)
                 return string.Empty;

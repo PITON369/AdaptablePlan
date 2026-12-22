@@ -21,9 +21,10 @@ public class DayShiftEvent
 // событийной модели) должны читаться без исключения — Mongo-драйвер иначе
 // роняет GetAllAsync.
 [BsonIgnoreExtraElements]
-public class DayOffset
+public class DayOffset : IOwnedEntity
 {
     public string Id { get; set; } = "day-offset";
+    public Guid OwnerId { get; set; }
     public string Date { get; set; } = string.Empty;
     public List<DayShiftEvent> Events { get; set; } = new();
     public Guid RunningTaskId { get; set; }

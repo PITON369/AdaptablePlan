@@ -1,7 +1,8 @@
+using AdaptablePlan.Core.Api;
 using AdaptablePlan.Core.Data;
+using AdaptablePlan.Core.Security;
 using AdaptablePlan.Core.Settings;
 using AdaptablePlan.UI;
-using AdaptablePlan.UI.ViewModels;
 using Avalonia;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +45,9 @@ class Program
                 "AdaptablePlan",
                 "adaptable_plan.db");
 
+        var apiBaseUrl = configuration["Api:BaseUrl"] ?? string.Empty;
+        var apiThumbprint = configuration["Api:CertThumbprint"] ?? string.Empty;
+
         services.AddSingleton(new MongoDbSettings
         {
             ConnectionString = mongoConnectionString,
@@ -52,40 +56,58 @@ class Program
 
         services.AddSingleton(new SqliteDbSettings { DatabasePath = sqlitePath });
 
+        services.AddSingleton(new ApiSettings
+        {
+            BaseUrl = apiBaseUrl,
+            CertThumbprint = apiThumbprint,
+        });
+
         services.AddSingleton(typeof(DbType), dbType);
 
-        switch (dbType)
+        if (dbType == DbType.Api)
         {
-            case DbType.MongoDb:
-                services.AddSingleton<IAdaptablePlanDb, MongoAdaptablePlanDb>();
-                break;
+            services.AddSingleton<ApiClient>();
+            services.AddSingleton<IAuthService, ApiAuthService>();
+        }
+        else
+        {
+            switch (dbType)
+            {
+                case DbType.MongoDb:
+                    services.AddSingleton<IAdaptablePlanDb, MongoAdaptablePlanDb>();
+                    break;
 
-            case DbType.Sqlite:
-            default:
-                services.AddSingleton<IAdaptablePlanDb>(sp => new SQLiteAdaptablePlanDb(sqlitePath));
-                break;
+                case DbType.Sqlite:
+                default:
+                    services.AddSingleton<IAdaptablePlanDb>(sp => new SQLiteAdaptablePlanDb(sqlitePath));
+                    break;
+            }
+            services.AddSingleton<IAuthService>(sp => new AuthService(sp.GetRequiredService<IAdaptablePlanDb>()));
         }
 
         // --- UI ---
-        services.AddSingleton<MainWindowViewModel>();
 
         Services = services.BuildServiceProvider();
 
-        // Initialize DB (creates SQLite file/tables; no-op for MongoDB)
         Directory.CreateDirectory(Path.GetDirectoryName(sqlitePath)!);
-        var db = Services.GetRequiredService<IAdaptablePlanDb>();
-        db.EnsureCreatedAsync().GetAwaiter().GetResult();
 
-        // Daily backup of server data into local SQLite (skipped if already done today)
-        if (dbType == DbType.MongoDb)
+        if (dbType != DbType.Api)
         {
-            try
+            // Initialize DB (creates SQLite file/tables; no-op for MongoDB)
+            var db = Services.GetRequiredService<IAdaptablePlanDb>();
+            db.EnsureCreatedAsync().GetAwaiter().GetResult();
+
+            // Daily backup of server data into local SQLite (skipped if already done today)
+            if (dbType == DbType.MongoDb)
             {
-                SqliteBackup.BackupTodayAsync(db, sqlitePath).GetAwaiter().GetResult();
-            }
-            catch
-            {
-                // сервер недоступен — бэкап пропускаем, приложение продолжает работать
+                try
+                {
+                    SqliteBackup.BackupTodayAsync(db, sqlitePath).GetAwaiter().GetResult();
+                }
+                catch
+                {
+                    // сервер недоступен — бэкап пропускаем, приложение продолжает работать
+                }
             }
         }
 
