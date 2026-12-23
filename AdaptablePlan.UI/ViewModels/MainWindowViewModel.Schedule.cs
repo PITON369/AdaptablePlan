@@ -470,6 +470,7 @@ public partial class MainWindowViewModel
     {
         WeekDayHeaders.Clear();
         WeekRows.Clear();
+        WeekDayPlacements = Array.Empty<IReadOnlyList<WeekTaskPlacement>>();
 
         var dates = Enumerable.Range(0, 7).Select(i => weekStart.AddDays(i)).ToArray();
         foreach (var d in dates)

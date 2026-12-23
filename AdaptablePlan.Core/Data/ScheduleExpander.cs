@@ -18,9 +18,13 @@ public static class ScheduleExpander
         if (string.IsNullOrWhiteSpace(text))
             return false;
         var parts = text.Trim().Split(':');
-        if (parts.Length != 2)
+        if (parts.Length is < 1 or > 2)
             return false;
-        if (!int.TryParse(parts[0], out var hours) || !int.TryParse(parts[1], out var minutes))
+        // Минуты можно не указывать ("9", "09:") - считаются нулём.
+        if (!int.TryParse(parts[0], out var hours))
+            return false;
+        var minutes = 0;
+        if (parts.Length == 2 && parts[1].Length > 0 && !int.TryParse(parts[1], out minutes))
             return false;
         if (hours is < 0 or > 23 || minutes is < 0 or > 59)
             return false;

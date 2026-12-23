@@ -23,7 +23,7 @@
             <Setter Property="MinHeight" Value="16" />
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,*">
         <!-- Page name + type + Save/Edit/Clear, under it the sharing row -->
         <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -202,11 +202,11 @@
         </Grid>
 
         <!-- Display: the same templates as the main modes, fed with the page's data -->
-        <StackPanel Grid.Row="2" IsVisible="{Binding !IsCustomEditor}" Spacing="4" Margin="0,8,0,0">
+        <Grid Grid.Row="1" IsVisible="{Binding !IsCustomEditor}" Margin="0,8,0,0">
             <views:DayView IsVisible="{Binding ActiveCustomPage.IsDayView}" />
             <views:WeekView IsVisible="{Binding ActiveCustomPage.IsWeekView}" />
             <views:MonthView IsVisible="{Binding ActiveCustomPage.IsMonthView}" />
             <views:YearView IsVisible="{Binding ActiveCustomPage.IsChecklistView}" />
-        </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>

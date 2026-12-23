@@ -521,20 +521,19 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _usePopupWindows;
 
     // Базовые (без сдвигов) времена таски на её дату — для точек событий.
+    // Конец из отформатированной строки приходит завернутым за полночь
+    // (01:30 вместо 25:30), поэтому поднимаем его на сутки.
     private static (TimeSpan? BaseStart, TimeSpan? BaseEnd) BaseInterval(ScheduleItem item)
     {
         var expanded = ScheduleExpander.Expand(item.Template, item.Date, 1);
         if (expanded.Count == 0)
             return (null, null);
-        return (ParseTime(expanded[0].Start), ParseTime(expanded[0].End));
+        var start = ParseTime(expanded[0].Start);
+        var end = ParseTime(expanded[0].End);
+        if (start != null && end != null && end <= start)
+            end = end.Value.Add(TimeSpan.FromHours(24));
+        return (start, end);
     }
-
-    // Реальное время в минутах суток может отстоять от края таски больше чем
-    // на сутки (таска перешла через полночь, действие случилось уже после
-    // неё) - такую дельту приводим в диапазон ±12 часов, иначе событие
-    // сдвигает день на ±24 часа.
-    private static int WrapDelta(int delta)
-        => delta < -720 ? delta + 1440 : delta > 720 ? delta - 1440 : delta;
 
     private async Task StartSelectedTaskAsync(ScheduleItem item)
     {
@@ -554,8 +553,8 @@ public partial class MainWindowViewModel : ViewModelBase
         if (baseStart != null && item.Template.Type != TaskType.FixedTime)
         {
             var baseMin = (int)baseStart.Value.TotalMinutes;
-            var delta = WrapDelta((int)DateTime.Now.TimeOfDay.TotalMinutes
-                - (baseMin + _dayOffset!.CumulativeShift(baseMin)));
+            var shownStart = item.Date.Date.AddMinutes(baseMin + _dayOffset!.CumulativeShift(baseMin));
+            var delta = (int)(DateTime.Now - shownStart).TotalMinutes;
             if (delta != 0)
                 _dayOffset.Events.Add(new DayShiftEvent { TimeMinutes = baseMin, DeltaMinutes = delta });
         }
@@ -578,8 +577,6 @@ public partial class MainWindowViewModel : ViewModelBase
         StopTaskTimer();
 
         var (_, baseEnd) = BaseInterval(item);
-        var nextIndex = Schedule.IndexOf(item) + 1;
-        var next = nextIndex > 0 && nextIndex < Schedule.Count ? Schedule[nextIndex] : null;
 
         _runningTaskId = Guid.Empty;
         EnsureDayRecord();
@@ -591,18 +588,18 @@ public partial class MainWindowViewModel : ViewModelBase
         if (baseEnd != null && item.Template.Type != TaskType.FixedTime)
         {
             var endMin = (int)baseEnd.Value.TotalMinutes;
-            var delta = WrapDelta((int)DateTime.Now.TimeOfDay.TotalMinutes
-                - (endMin + _dayOffset!.CumulativeShift(endMin)));
+            var shownEnd = item.Date.Date.AddMinutes(endMin + _dayOffset!.CumulativeShift(endMin));
+            var delta = (int)(DateTime.Now - shownEnd).TotalMinutes;
             if (delta != 0)
                 _dayOffset.Events.Add(new DayShiftEvent { TimeMinutes = endMin, DeltaMinutes = delta });
         }
         RegenerateSchedule();
         await SaveDayOffsetAsync();
 
-        // Ссылки после RegenerateSchedule устаревают — ищем таску заново.
-        if (next == null)
-            return;
-        var nextItem = Schedule.FirstOrDefault(i => i.Template.Id == next.Template.Id && i.Date == next.Date);
+        // Следующая - первая невыполненная на сегодня в новом порядке списка:
+        // порядок мог поменяться от события сдвига, а выполненные не берутся.
+        var nextItem = Schedule.FirstOrDefault(i => i.PlanDay == PlanToday
+            && !i.IsDone && i.Template.Id != item.Template.Id);
         if (nextItem == null)
             return;
         SelectedItem = nextItem;
