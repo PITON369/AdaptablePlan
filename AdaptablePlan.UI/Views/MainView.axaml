@@ -148,6 +148,13 @@
                 <Button Content="{DynamicResource Delete}"
                         Command="{Binding DeleteTaskCommand}"
                         IsEnabled="{Binding CanEditTask}" />
+                <Button Content="{DynamicResource CompactPlan}"
+                        Command="{Binding CompactPlanCommand}"
+                        IsVisible="{Binding IsDayMode}" />
+                <Button Content="{DynamicResource CompactShift}"
+                        Command="{Binding CompactShiftCommand}"
+                        IsEnabled="{Binding CanCompactShift}"
+                        IsVisible="{Binding IsDayMode}" />
                 <Border Width="1" Margin="2,0"
                         Background="{DynamicResource WeekGridLineBrush}" />
                 <Button Content="{DynamicResource Refresh}"

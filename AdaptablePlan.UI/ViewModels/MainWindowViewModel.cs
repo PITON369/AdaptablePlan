@@ -556,11 +556,54 @@ public partial class MainWindowViewModel : ViewModelBase
             var shownStart = item.Date.Date.AddMinutes(baseMin + _dayOffset!.CumulativeShift(baseMin));
             var delta = (int)(DateTime.Now - shownStart).TotalMinutes;
             if (delta != 0)
-                _dayOffset.Events.Add(new DayShiftEvent { TimeMinutes = baseMin, DeltaMinutes = delta });
+            {
+                // Ранний старт не должен перепрыгивать незавершённые таски перед
+                // таской: они подтягиваются на ту же дельту, и таска встаёт на
+                // реальное время после них.
+                var eventMin = delta < 0 ? StartShiftPoint(item, baseMin) : baseMin;
+                _dayOffset.Events.Add(new DayShiftEvent { TimeMinutes = eventMin, DeltaMinutes = delta });
+            }
         }
         RegenerateSchedule();
         await SaveDayOffsetAsync();
         StartTaskTimer(item);
+    }
+
+    // Точка события раннего старта: начало самой ранней подряд идущей
+    // незавершённой таски перед стартуемой; done/fixed - граница цепочки.
+    private int StartShiftPoint(ScheduleItem item, int baseMin)
+    {
+        var entries = new List<(string Key, int Order, int Base, bool Stops)>();
+        var seen = new HashSet<string>();
+        foreach (var s in Schedule)
+        {
+            if (s.CustomSource != null || s.PlanDay != PlanToday)
+                continue;
+            var (bs, be) = BaseInterval(s);
+            if (bs == null)
+                continue;
+            var key = $"{s.Template.Id}|{s.Date:yyyy-MM-dd}|{(int)bs.Value.TotalMinutes}|{(be == null ? 0 : (int)be.Value.TotalMinutes)}";
+            if (!seen.Add(key))
+                continue;
+            entries.Add((key, ToTimeline(bs.Value), (int)bs.Value.TotalMinutes,
+                s.IsDone || s.Template.Type == TaskType.FixedTime));
+        }
+        var (ownStart, ownEnd) = BaseInterval(item);
+        if (ownStart == null)
+            return baseMin;
+        var ownKey = $"{item.Template.Id}|{item.Date:yyyy-MM-dd}|{(int)ownStart.Value.TotalMinutes}|{(ownEnd == null ? 0 : (int)ownEnd.Value.TotalMinutes)}";
+        entries.Sort((a, b) => a.Order.CompareTo(b.Order));
+        var idx = entries.FindIndex(e => e.Key == ownKey);
+        if (idx <= 0)
+            return baseMin;
+        var anchor = baseMin;
+        for (var i = idx - 1; i >= 0; i--)
+        {
+            if (entries[i].Stops)
+                break;
+            anchor = entries[i].Base;
+        }
+        return anchor;
     }
 
     private async Task FinishRunningTaskAsync()
@@ -598,19 +641,32 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // Следующая - первая невыполненная на сегодня в новом порядке списка:
         // порядок мог поменяться от события сдвига, а выполненные не берутся.
-        var nextItem = Schedule.FirstOrDefault(i => i.PlanDay == PlanToday
-            && !i.IsDone && i.Template.Id != item.Template.Id);
+        var nextItem = NextTodayItem(item);
         if (nextItem == null)
             return;
         SelectedItem = nextItem;
         if (AutoStartNextTask)
         {
+            // Фиксированная таска ждёт своего времени: запустится сама, когда оно наступит.
+            if (nextItem.Template.Type == TaskType.FixedTime && FixedTaskStart(nextItem) is DateTime startAt
+                && startAt > DateTime.Now)
+            {
+                SchedulePendingFixedStart(nextItem, startAt);
+                return;
+            }
             _runningTaskId = nextItem.Template.Id;
             RegenerateSchedule();
             await SaveDayOffsetAsync();
             StartTaskTimer(nextItem);
         }
     }
+
+    private ScheduleItem? NextTodayItem(ScheduleItem current)
+        => Schedule.FirstOrDefault(i => i.PlanDay == PlanToday
+            && !i.IsDone && i.Template.Id != current.Template.Id);
+
+    private static DateTime? FixedTaskStart(ScheduleItem item)
+        => ScheduleExpander.TryParseTime(item.StartTime, out var t) ? item.Date.Date.Add(t) : null;
 
     // Отметка выполнения в записи дня (для RegenerateSchedule).
     private void MarkDone(Guid templateId)

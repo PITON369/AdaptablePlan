@@ -35,6 +35,7 @@ public partial class MainWindowViewModel
     // после RegenerateSchedule, чтобы сдвиг уже включал событие старта.
     private void StartTaskTimer(ScheduleItem item)
     {
+        CancelPendingFixedStart();
         StopTaskTimer();
         var (baseStart, baseEnd) = BaseInterval(item);
         if (baseStart == null || baseEnd == null)
@@ -74,6 +75,49 @@ public partial class MainWindowViewModel
         TimeLeftText = string.Empty;
     }
 
+    private DispatcherTimer? _pendingFixedTimer;
+    private Guid _pendingFixedId;
+
+    // Отложенный автозапуск фиксированной таски: ждём её времени, если
+    // предыдущая закончилась раньше.
+    private void SchedulePendingFixedStart(ScheduleItem item, DateTime startAt)
+    {
+        CancelPendingFixedStart();
+        _pendingFixedId = item.Template.Id;
+        var delay = startAt - DateTime.Now;
+        if (delay < TimeSpan.FromMilliseconds(1))
+            delay = TimeSpan.FromMilliseconds(1);
+        _pendingFixedTimer = new DispatcherTimer(delay, DispatcherPriority.Background,
+            (_, _) => OnPendingFixedTick());
+        _pendingFixedTimer.Start();
+    }
+
+    private void CancelPendingFixedStart()
+    {
+        _pendingFixedTimer?.Stop();
+        _pendingFixedTimer = null;
+        _pendingFixedId = Guid.Empty;
+    }
+
+    private async void OnPendingFixedTick()
+    {
+        var id = _pendingFixedId;
+        CancelPendingFixedStart();
+        if (id == Guid.Empty || _runningTaskId != Guid.Empty)
+            return;
+        var item = Schedule.FirstOrDefault(i => i.PlanDay == PlanToday
+            && !i.IsDone && i.Template.Id == id);
+        if (item == null)
+            return;
+        SelectedItem = item;
+        _runningTaskId = item.Template.Id;
+        RegenerateSchedule();
+        await SaveDayOffsetAsync();
+        StartTaskTimer(item);
+        OnPropertyChanged(nameof(TaskActionText));
+        OnPropertyChanged(nameof(CanToggleTask));
+    }
+
     private void UpdateTimeLeft()
     {
         var left = _timerTarget - DateTime.Now;
@@ -99,9 +143,15 @@ public partial class MainWindowViewModel
         // Дальше: та же таска, что автозапустится после OK (FinishRunningTaskAsync).
         if (AutoStartNextTask && item != null)
         {
-            var nextIndex = Schedule.IndexOf(item) + 1;
-            if (nextIndex > 0 && nextIndex < Schedule.Count)
-                TimeUpTaskName += "\n" + Strings.Format("TimeUpNext", Schedule[nextIndex].Template.Name);
+            var next = NextTodayItem(item);
+            if (next != null)
+            {
+                if (next.Template.Type == TaskType.FixedTime && FixedTaskStart(next) is DateTime startAt
+                    && startAt > DateTime.Now)
+                    TimeUpTaskName += "\n" + Strings.Format("TimeUpNextFixed", next.Template.Name, next.StartTime);
+                else
+                    TimeUpTaskName += "\n" + Strings.Format("TimeUpNext", next.Template.Name);
+            }
         }
         _ = ShowMessageAsync(() => IsTimeUpOpen = true, Strings.Get("TimeIsUp"),
             TimeUpTaskName, OkTimeUpCommand);

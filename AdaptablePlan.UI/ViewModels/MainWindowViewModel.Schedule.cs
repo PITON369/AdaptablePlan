@@ -108,6 +108,7 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(ShowTaskButton));
         OnPropertyChanged(nameof(IsDayModeAndListMode));
         OnPropertyChanged(nameof(IsDayModeAndManualMode));
+        OnPropertyChanged(nameof(CanCompactShift));
         OnPropertyChanged(nameof(SelectedDateText));
         OnPropertyChanged(nameof(ChecklistEntries));
         OnPropertyChanged(nameof(ChecklistTitle));
@@ -125,6 +126,7 @@ public partial class MainWindowViewModel
     partial void OnSelectedDateChanged(DateTime value)
     {
         OnPropertyChanged(nameof(SelectedDateText));
+        OnPropertyChanged(nameof(CanCompactShift));
         OnPropertyChanged(nameof(CurrentPlanTitle));
         RebuildMonthPlanGrid();
         RegenerateSchedule();
