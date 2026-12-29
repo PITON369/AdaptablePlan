@@ -50,8 +50,6 @@ public static class Strings
         ["UpdateLater"] = ("Later", "Позже"),
         ["UpdateRequired"] = ("Your version is outdated - update to continue",
             "Ваша версия устарела, для использования обновитесь"),
-        ["UpdateSection"] = ("Application update", "Обновление программы"),
-        ["RollbackPrevious"] = ("Roll back to previous version", "Откатиться на прошлую версию"),
         ["NewItem"] = ("New item", "Новый пункт"),
         ["Start"] = ("Start", "Начало"),
         ["End"] = ("End", "Конец"),

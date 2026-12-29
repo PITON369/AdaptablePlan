@@ -31,7 +31,6 @@ public sealed class ApiClient
             BaseAddress = new Uri(settings.BaseUrl.TrimEnd('/') + "/"),
             Timeout = TimeSpan.FromSeconds(15),
         };
-        _http.DefaultRequestHeaders.Add("X-Client-Version", UpdateService.CurrentVersion);
     }
 
     public string Token { get; set; } = string.Empty;

@@ -31,29 +31,15 @@ public partial class MainWindowViewModel
     [ObservableProperty]
     private string _updateActionText = string.Empty;
 
-    [ObservableProperty]
-    private bool _canRollback;
-
     private void InitUpdates(ApiClient? api)
     {
         _api = api;
 #if !DEBUG
-        CanRollback = UpdateService.HasPreviousVersion;
         if (api == null)
             return;
         _updateCurrentVersion = UpdateService.CurrentVersion;
         Task.Run(CheckUpdate);
 #endif
-    }
-
-    [RelayCommand]
-    private void Rollback()
-    {
-        if (!UpdateService.HasPreviousVersion)
-            return;
-        UpdateService.LaunchRollbackAndExit();
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.Shutdown();
     }
 
     private void CheckUpdate()

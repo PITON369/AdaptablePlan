@@ -127,13 +127,6 @@
             </StackPanel>
         </StackPanel>
 
-        <StackPanel Spacing="8" IsVisible="{Binding CanRollback}">
-            <TextBlock FontWeight="SemiBold" Text="{DynamicResource UpdateSection}" />
-            <Button Content="{DynamicResource RollbackPrevious}"
-                    HorizontalAlignment="Left"
-                    Command="{Binding RollbackCommand}" />
-        </StackPanel>
-
         <StackPanel Spacing="8">
             <TextBlock FontWeight="SemiBold" Text="{DynamicResource AccountSection}" />
             <StackPanel Orientation="Horizontal" Spacing="8">

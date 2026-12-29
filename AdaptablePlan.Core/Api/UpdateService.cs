@@ -117,35 +117,20 @@ public static class UpdateService
 
     private static string OldDirectory => AppDirectory + ".old";
 
-    public static bool HasPreviousVersion => Directory.Exists(OldDirectory);
-
     // update.cmd ждёт выхода текущего процесса, подменяет папку приложения
-    // и запускает новую версию; старая папка остаётся как app.old для отката.
+    // и запускает новую версию; старая папка удаляется.
     public static void LaunchUpdateAndExit()
     {
         var appDir = AppDirectory;
         var script = $"if exist \"{OldDirectory}\" rd /s /q \"{OldDirectory}\"\r\n"
             + $"move \"{appDir}\" \"{OldDirectory}\" >nul\r\n"
-            + $"move \"{NewDirectory}\" \"{appDir}\" >nul\r\n";
+            + $"move \"{NewDirectory}\" \"{appDir}\" >nul\r\n"
+            + $"rd /s /q \"{OldDirectory}\" >nul 2>nul\r\n";
         LaunchCmdAndExit(script, appDir);
     }
 
-    // Локальный откат: на место приложения возвращается app.old, сбойная
-    // версия удаляется.
-    public static void LaunchRollbackAndExit()
-    {
-        var appDir = AppDirectory;
-        var failedDir = appDir + ".failed";
-        var script = $"if exist \"{failedDir}\" rd /s /q \"{failedDir}\"\r\n"
-            + $"move \"{appDir}\" \"{failedDir}\" >nul\r\n"
-            + $"move \"{OldDirectory}\" \"{appDir}\" >nul\r\n"
-            + $"start \"\" \"{Path.Combine(appDir, ExeName)}\"\r\n"
-            + $"rd /s /q \"{failedDir}\" >nul 2>nul\r\n";
-        LaunchCmdAndExit(script, appDir, startExe: false);
-    }
-
     // chcp 65001 - на случай не-ASCII путей.
-    private static void LaunchCmdAndExit(string script, string appDir, bool startExe = true)
+    private static void LaunchCmdAndExit(string script, string appDir)
     {
         Directory.CreateDirectory(UpdatesDirectory);
         var cmdPath = Path.Combine(UpdatesDirectory, "update.cmd");
@@ -159,7 +144,7 @@ public static class UpdateService
             + "  goto wait\r\n"
             + ")\r\n"
             + script
-            + (startExe ? $"start \"\" \"{Path.Combine(appDir, ExeName)}\"\r\n" : string.Empty);
+            + $"start \"\" \"{Path.Combine(appDir, ExeName)}\"\r\n";
         File.WriteAllText(cmdPath, cmd, new UTF8Encoding(false));
         Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{cmdPath}\"")
         {
