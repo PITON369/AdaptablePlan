@@ -1,3 +1,4 @@
+using AdaptablePlan.Core.Api;
 using AdaptablePlan.Core.Data;
 using AdaptablePlan.Core.Models;
 using AdaptablePlan.Core.Security;
@@ -18,6 +19,7 @@ var port = int.TryParse(config["Server:Port"], out var parsedPort) ? parsedPort 
 var certPath = config["Server:CertPath"] ?? string.Empty;
 var certPassword = config["Server:CertPassword"] ?? string.Empty;
 var updateDir = config["Update:Directory"] ?? Path.Combine(AppContext.BaseDirectory, "client");
+var minVersion = (config["Update:MinVersion"] ?? string.Empty).Trim();
 
 builder.WebHost.ConfigureKestrel(kestrel =>
 {
@@ -34,6 +36,27 @@ var tokens = new ConcurrentDictionary<string, Guid>();
 var json = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
 
 var app = builder.Build();
+
+// Запрет старых клиентов: при заданном Update:MinVersion все запросы к /api,
+// кроме обновления, требуют заголовок X-Client-Version не ниже минимума.
+if (minVersion.Length > 0)
+{
+    app.Use(async (ctx, next) =>
+    {
+        var path = ctx.Request.Path;
+        if (path.StartsWithSegments("/api") && !path.StartsWithSegments("/api/version"))
+        {
+            var clientVersion = ctx.Request.Headers["X-Client-Version"].ToString();
+            if (clientVersion.Length == 0 || UpdateService.IsNewer(minVersion, clientVersion))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status426UpgradeRequired;
+                await ctx.Response.WriteAsync("Client version is outdated, update the application.");
+                return;
+            }
+        }
+        await next();
+    });
+}
 
 static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
@@ -73,6 +96,9 @@ app.MapGet("/api/version", IResult () =>
         ? Results.Text(File.ReadAllText(manifest), "application/json")
         : Results.NotFound();
 });
+
+app.MapGet("/api/version/min", IResult () =>
+    minVersion.Length == 0 ? Results.NotFound() : Results.Text(minVersion, "text/plain"));
 
 app.MapGet("/api/version/download", IResult () =>
 {

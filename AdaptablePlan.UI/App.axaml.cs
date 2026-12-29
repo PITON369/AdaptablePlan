@@ -30,13 +30,35 @@ public partial class App : Application
             Localization.Strings.SetLanguage(settings.ToLanguageCode());
 
             var user = TryAutoLogin(settings);
-            if (user != null)
+            if (NeedsUpdate())
+                SwitchWindow(new UpdateRequiredWindow { FontSize = settings.FontSize });
+            else if (user != null)
                 ShowMain(user);
             else
                 ShowLogin();
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static bool NeedsUpdate()
+    {
+#if DEBUG
+        return false;
+#else
+        if (!IsApi)
+            return false;
+        try
+        {
+            var min = Api.GetMinVersion();
+            return min != null && UpdateService.IsNewer(min, UpdateService.CurrentVersion);
+        }
+        catch
+        {
+            // сервер недоступен - работаем как раньше (вход/локальный бэкап)
+            return false;
+        }
+#endif
     }
 
     private static IServiceProvider Services => ViewModelLocator.Services;

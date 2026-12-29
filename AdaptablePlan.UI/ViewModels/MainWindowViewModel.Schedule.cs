@@ -754,6 +754,46 @@ public partial class MainWindowViewModel
         var other = Schedule[neighbourIndex];
         if (other.PlanDay != item.PlanDay)
             return;
+        if (item.Template.Type == TaskType.FixedTime || other.Template.Type == TaskType.FixedTime)
+        {
+            SwapFixedText = $"{item.Template.Name} <-> {other.Template.Name}";
+            _pendingSwapDown = down;
+            IsSwapFixedConfirmOpen = true;
+            return;
+        }
+        SwapTaskCore(down);
+    }
+
+    private bool _pendingSwapDown;
+
+    [ObservableProperty]
+    private bool _isSwapFixedConfirmOpen;
+
+    [ObservableProperty]
+    private string _swapFixedText = string.Empty;
+
+    [RelayCommand]
+    private void ConfirmSwapFixed()
+    {
+        IsSwapFixedConfirmOpen = false;
+        SwapTaskCore(_pendingSwapDown);
+    }
+
+    [RelayCommand]
+    private void CancelSwapFixed() => IsSwapFixedConfirmOpen = false;
+
+    private void SwapTaskCore(bool down)
+    {
+        var item = SelectedItem;
+        if (item == null || item.CustomSource != null)
+            return;
+        var index = Schedule.IndexOf(item);
+        var neighbourIndex = down ? index + 1 : index - 1;
+        if (index < 0 || neighbourIndex < 0 || neighbourIndex >= Schedule.Count)
+            return;
+        var other = Schedule[neighbourIndex];
+        if (other.PlanDay != item.PlanDay)
+            return;
 
         var (start, itemEnd0) = BaseInterval(item);
         var (otherStart, otherEnd0) = BaseInterval(other);

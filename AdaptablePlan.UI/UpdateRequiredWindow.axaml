@@ -1,0 +1,20 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="180"
+        x:Class="AdaptablePlan.UI.UpdateRequiredWindow"
+        Title="AdaptablePlan" Width="420" SizeToContent="Height"
+        CanResize="False" WindowStartupLocation="CenterScreen"
+        Icon="avares://AdaptablePlan.UI/Assets/app.ico">
+    <StackPanel Margin="24" Spacing="16">
+        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap"
+                   Text="{DynamicResource UpdateRequired}" />
+        <Button x:Name="UpdateButton" Content="{DynamicResource UpdateNow}"
+                MinHeight="44" Padding="16,8"
+                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                HorizontalAlignment="Center"
+                Click="OnUpdateClick" />
+        <TextBlock x:Name="StatusText" TextWrapping="Wrap" HorizontalAlignment="Center" />
+    </StackPanel>
+</Window>

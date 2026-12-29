@@ -31,6 +31,7 @@ public sealed class ApiClient
             BaseAddress = new Uri(settings.BaseUrl.TrimEnd('/') + "/"),
             Timeout = TimeSpan.FromSeconds(15),
         };
+        _http.DefaultRequestHeaders.Add("X-Client-Version", UpdateService.CurrentVersion);
     }
 
     public string Token { get; set; } = string.Empty;
@@ -202,6 +203,16 @@ public sealed class ApiClient
             return null;
         r.EnsureSuccessStatusCode();
         return Read<UpdateManifest>(r);
+    }
+
+    public string? GetMinVersion()
+    {
+        using var r = Send(HttpMethod.Get, "api/version/min");
+        if (r.StatusCode == HttpStatusCode.NotFound)
+            return null;
+        r.EnsureSuccessStatusCode();
+        var text = r.Content.ReadAsStringAsync().GetAwaiter().GetResult().Trim();
+        return text.Length == 0 ? null : text;
     }
 
     public void DownloadUpdate(string destinationPath)
