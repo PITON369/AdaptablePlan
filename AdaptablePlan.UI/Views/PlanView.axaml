@@ -127,8 +127,12 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Button Content="{DynamicResource AddSphere}" HorizontalAlignment="Left"
-                        Command="{Binding CurrentPlan.AddSphereCommand}" />
+                <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left">
+                    <Button Content="{DynamicResource AddSphere}"
+                            Command="{Binding CurrentPlan.AddSphereCommand}" />
+                    <Button Content="{DynamicResource AddDefaultSpheres}"
+                            Command="{Binding CurrentPlan.AddDefaultSpheresCommand}" />
+                </StackPanel>
             </StackPanel>
 
             <!-- Статьи и литература -->

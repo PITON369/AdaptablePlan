@@ -27,6 +27,8 @@
                     <SolidColorBrush x:Key="DbErrorBannerForeground" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="DbBackupBannerBackground" Color="#F9A825" />
                     <SolidColorBrush x:Key="DbBackupBannerForeground" Color="#212121" />
+                    <SolidColorBrush x:Key="UpdateBannerBackground" Color="#B3E5FC" />
+                    <SolidColorBrush x:Key="UpdateBannerForeground" Color="#0D47A1" />
                     <SolidColorBrush x:Key="DialogOverlayBackground" Color="#66000000" />
                     <SolidColorBrush x:Key="DialogCardBackground" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="DialogCardForeground" Color="#212121" />
@@ -45,6 +47,8 @@
                     <SolidColorBrush x:Key="DbErrorBannerForeground" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="DbBackupBannerBackground" Color="#FFD54F" />
                     <SolidColorBrush x:Key="DbBackupBannerForeground" Color="#212121" />
+                    <SolidColorBrush x:Key="UpdateBannerBackground" Color="#1A4971" />
+                    <SolidColorBrush x:Key="UpdateBannerForeground" Color="#E3F2FD" />
                     <SolidColorBrush x:Key="DialogOverlayBackground" Color="#66000000" />
                     <SolidColorBrush x:Key="DialogCardBackground" Color="#2E2E2E" />
                     <SolidColorBrush x:Key="DialogCardForeground" Color="#F0F0F0" />

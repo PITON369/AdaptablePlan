@@ -147,8 +147,12 @@ public partial class MainWindowViewModel
             Spheres = new (string LocKey, string Name)[]
                 {
                     ("SphereProfession", "Профессия"),
+                    ("SphereHealth", "Здоровье"),
                     ("SphereSport", "Спорт"),
+                    ("SphereFamily", "Семья"),
+                    ("SphereEducation", "Самообразование"),
                     ("SphereLanguage", "Язык"),
+                    ("SphereOther", "Прочее"),
                 }
                 .Select(t => new PlanSphere { Id = Guid.NewGuid(), LocKey = t.LocKey, Name = t.Name })
                 .ToList(),

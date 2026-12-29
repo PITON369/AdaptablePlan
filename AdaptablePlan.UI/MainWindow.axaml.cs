@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using System.Reflection;
+using AdaptablePlan.Core.Api;
 using AdaptablePlan.UI.ViewModels;
 using AdaptablePlan.UI.Views;
 using Avalonia.Controls;
@@ -16,14 +16,7 @@ public partial class MainWindow : Window
 
         // Версия публикации пишется в FileVersion; InformationalVersion в
         // опубликованном exe бывает пустой, поэтому читаем через неё.
-        var exe = Assembly.GetEntryAssembly();
-        var fileVersion = exe == null || string.IsNullOrEmpty(exe.Location)
-            ? null
-            : System.Diagnostics.FileVersionInfo.GetVersionInfo(exe.Location).FileVersion;
-        var version = fileVersion is null or "1.0.0.0"
-            ? exe?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?
-                .Split('+')[0]
-            : fileVersion;
+        var version = UpdateService.CurrentVersion;
         if (!string.IsNullOrEmpty(version))
             Title = $"AdaptablePlan v{version}";
 

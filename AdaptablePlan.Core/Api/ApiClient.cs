@@ -194,4 +194,23 @@ public sealed class ApiClient
         using var r = Send(HttpMethod.Post, "api/data/clear");
         r.EnsureSuccessStatusCode();
     }
+
+    public UpdateManifest? GetUpdateManifest()
+    {
+        using var r = Send(HttpMethod.Get, "api/version");
+        if (r.StatusCode == HttpStatusCode.NotFound)
+            return null;
+        r.EnsureSuccessStatusCode();
+        return Read<UpdateManifest>(r);
+    }
+
+    public void DownloadUpdate(string destinationPath)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/version/download");
+        using var r = _http.Send(request, HttpCompletionOption.ResponseHeadersRead);
+        r.EnsureSuccessStatusCode();
+        using var stream = r.Content.ReadAsStream();
+        using var file = System.IO.File.Create(destinationPath);
+        stream.CopyTo(file);
+    }
 }

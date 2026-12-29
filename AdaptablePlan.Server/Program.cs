@@ -17,6 +17,7 @@ var mongo = new MongoDbSettings
 var port = int.TryParse(config["Server:Port"], out var parsedPort) ? parsedPort : 8443;
 var certPath = config["Server:CertPath"] ?? string.Empty;
 var certPassword = config["Server:CertPassword"] ?? string.Empty;
+var updateDir = config["Update:Directory"] ?? Path.Combine(AppContext.BaseDirectory, "client");
 
 builder.WebHost.ConfigureKestrel(kestrel =>
 {
@@ -63,6 +64,39 @@ app.MapGet("/api/auth/has-users", async () =>
 {
     var users = await db.Users.GetAllAsync();
     return Results.Ok(new { HasUsers = users.Count > 0 });
+});
+
+app.MapGet("/api/version", IResult () =>
+{
+    var manifest = Path.Combine(updateDir, "manifest.json");
+    return File.Exists(manifest)
+        ? Results.Text(File.ReadAllText(manifest), "application/json")
+        : Results.NotFound();
+});
+
+app.MapGet("/api/version/download", IResult () =>
+{
+    var manifestPath = Path.Combine(updateDir, "manifest.json");
+    if (!File.Exists(manifestPath))
+        return Results.NotFound();
+    var fileName = "AdaptablePlan.zip";
+    try
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(manifestPath));
+        if (doc.RootElement.TryGetProperty("File", out var file)
+            && file.ValueKind == JsonValueKind.String
+            && !string.IsNullOrWhiteSpace(file.GetString()))
+            fileName = file.GetString()!;
+    }
+    catch (JsonException)
+    {
+        return Results.NotFound();
+    }
+    var root = Path.GetFullPath(updateDir);
+    var zip = Path.GetFullPath(Path.Combine(root, fileName));
+    if (!zip.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) || !File.Exists(zip))
+        return Results.NotFound();
+    return Results.File(zip, "application/zip", "AdaptablePlan.zip");
 });
 
 app.MapPost("/api/auth/login", async (LoginRequest req) =>

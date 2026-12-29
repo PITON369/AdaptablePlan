@@ -29,6 +29,20 @@
                        FontWeight="SemiBold"
                        Text="{Binding DbBannerText}" />
         </Border>
+        <Border Grid.Row="0"
+                IsVisible="{Binding IsUpdateAvailable}"
+                Background="{DynamicResource UpdateBannerBackground}"
+                Padding="12,8">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Foreground="{DynamicResource UpdateBannerForeground}"
+                           FontWeight="SemiBold" VerticalAlignment="Center"
+                           Text="{Binding UpdateBannerText}" />
+                <Button Content="{Binding UpdateActionText}"
+                        Command="{Binding UpdateNowCommand}" />
+                <Button Content="{DynamicResource UpdateLater}"
+                        Command="{Binding DismissUpdateCommand}" />
+            </StackPanel>
+        </Border>
 
         <!-- Single slot: code-behind swaps MainView / SettingsView here -->
         <Grid Grid.Row="1">

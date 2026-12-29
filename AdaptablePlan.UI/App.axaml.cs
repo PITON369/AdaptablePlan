@@ -137,7 +137,7 @@ public partial class App : Application
 
         var scoped = new UserScopedAdaptablePlanDb(baseDb, user.Id);
         var vm = new MainWindowViewModel(scoped, Services.GetRequiredService<DbType>(),
-            SqliteSettings, user, Auth, ShowLogin);
+            SqliteSettings, user, Auth, ShowLogin, IsApi ? Api : null);
         var settings = Models.AppSettings.Load();
         SwitchWindow(new MainWindow
         {

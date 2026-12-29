@@ -1,3 +1,4 @@
+using AdaptablePlan.Core.Api;
 using AdaptablePlan.Core.Data;
 using AdaptablePlan.Core.Models;
 using AdaptablePlan.Core.Security;
@@ -305,7 +306,7 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     public MainWindowViewModel(IAdaptablePlanDb db, DbType dbType, SqliteDbSettings sqliteSettings,
-        User currentUser, IAuthService auth, Action? logout = null)
+        User currentUser, IAuthService auth, Action? logout = null, ApiClient? api = null)
     {
         _db = db;
         _dbType = dbType;
@@ -317,6 +318,7 @@ public partial class MainWindowViewModel : ViewModelBase
         InitCommon();
         LoadUsers();
         LoadFromDb(db, dbType);
+        InitUpdates(api);
     }
 
     private string DayOffsetId

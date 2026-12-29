@@ -54,5 +54,6 @@ public partial class MainWindowViewModel
             DbBannerText = Strings.Format("BannerBackup", _backupStamp);
         else if (IsDatabaseError)
             DbBannerText = Strings.Get("BannerNoDb");
+        RefreshUpdateTexts();
     }
 }

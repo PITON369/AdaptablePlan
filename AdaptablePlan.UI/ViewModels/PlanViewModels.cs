@@ -15,7 +15,10 @@ namespace AdaptablePlan.UI.ViewModels;
 public partial class PlanPageViewModel : ObservableObject
 {
     private static readonly string[] DefaultSphereLocKeys =
-        { "SphereProfession", "SphereSport", "SphereLanguage" };
+    {
+        "SphereProfession", "SphereHealth", "SphereSport", "SphereFamily",
+        "SphereEducation", "SphereLanguage", "SphereOther",
+    };
 
     private readonly Action<PlanPageViewModel> _save;
 
@@ -68,6 +71,20 @@ public partial class PlanPageViewModel : ObservableObject
         var sphere = new PlanSphere { Id = Guid.NewGuid() };
         Model.Spheres.Add(sphere);
         Spheres.Add(new PlanSphereViewModel(sphere, this));
+        Save();
+    }
+
+    [RelayCommand]
+    private void AddDefaultSpheres()
+    {
+        foreach (var key in DefaultSphereLocKeys)
+        {
+            if (Model.Spheres.Any(s => s.LocKey == key))
+                continue;
+            var sphere = new PlanSphere { Id = Guid.NewGuid(), LocKey = key };
+            Model.Spheres.Add(sphere);
+            Spheres.Add(new PlanSphereViewModel(sphere, this));
+        }
         Save();
     }
 

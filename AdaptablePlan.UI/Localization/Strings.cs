@@ -39,6 +39,16 @@ public static class Strings
         ["CompactShift"] = ("Compact shift", "Уплотнить сдвиг"),
         ["AddPlan"] = ("Add plan", "Добавить план"),
         ["AddSphere"] = ("+ Add sphere", "+ Добавить сферу"),
+        ["AddDefaultSpheres"] = ("Add default areas", "Добавить стандартные сферы"),
+        ["UpdateAvailable"] = ("New version {0} available (yours: {1})", "Доступна новая версия {0} (у вас {1})"),
+        ["UpdateDownloading"] = ("Downloading update...", "Загрузка обновления..."),
+        ["UpdateReady"] = ("Update downloaded - restart to apply", "Обновление скачано - нужен перезапуск"),
+        ["UpdateFailed"] = ("Update failed", "Не удалось обновить"),
+        ["UpdateNow"] = ("Update", "Обновить"),
+        ["UpdateRestart"] = ("Restart", "Перезапустить"),
+        ["UpdateLater"] = ("Later", "Позже"),
+        ["UpdateSection"] = ("Application update", "Обновление программы"),
+        ["RollbackPrevious"] = ("Roll back to previous version", "Откатиться на прошлую версию"),
         ["NewItem"] = ("New item", "Новый пункт"),
         ["Start"] = ("Start", "Начало"),
         ["End"] = ("End", "Конец"),
@@ -238,8 +248,12 @@ public static class Strings
 
         // Дефолтные сферы плана
         ["SphereProfession"] = ("Profession", "Профессия"),
+        ["SphereHealth"] = ("Health", "Здоровье"),
         ["SphereSport"] = ("Sport", "Спорт"),
+        ["SphereFamily"] = ("Family", "Семья"),
+        ["SphereEducation"] = ("Self-education", "Самообразование"),
         ["SphereLanguage"] = ("Language", "Язык"),
+        ["SphereOther"] = ("Other", "Прочее"),
     };
 
     public static string Language { get; private set; } = "en";
