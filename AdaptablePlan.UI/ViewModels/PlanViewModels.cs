@@ -241,7 +241,7 @@ public class PlanMonthDayViewModel
     private readonly DateTime? _date;
     private readonly PlanPageViewModel? _page;
 
-    public PlanMonthDayViewModel(DateTime? date, PlanDayCell? cell, PlanPageViewModel? page)
+    public PlanMonthDayViewModel(DateTime? date, PlanDateCell? cell, PlanPageViewModel? page)
     {
         _date = date;
         _page = page;
@@ -250,7 +250,14 @@ public class PlanMonthDayViewModel
         // скрыта по IsReal.
         Items = date == null || cell == null || page == null
             ? new PlanListViewModel(new List<PlanEntry>(), () => { })
-            : new PlanListViewModel(cell.Items, () => page.Save());
+            : new PlanListViewModel(cell.Items, () =>
+            {
+                // Ячейка попадает в модель только при первой правке: пустые
+                // даты просмотренных месяцев в данных не оседают.
+                if (!page.Model.DayPlans.Contains(cell))
+                    page.Model.DayPlans.Add(cell);
+                page.Save();
+            });
     }
 
     public bool IsReal => _date != null;

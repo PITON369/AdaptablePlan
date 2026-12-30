@@ -291,6 +291,7 @@ public partial class MainWindowViewModel : ViewModelBase
         settings.DayStart = (DayStart ?? new TimeSpan(7, 0, 0)).ToString(@"hh\:mm");
         settings.SoundFile = SoundFile;
         settings.PomodoroType = PomodoroType;
+        settings.PlanRetentionMonths = PlanRetentionMonths;
         settings.Save();
     }
 
@@ -341,6 +342,9 @@ public partial class MainWindowViewModel : ViewModelBase
         if (TimeSpan.TryParse(settings.DayStart, out var dayStart))
             DayStart = dayStart;
         SoundFile = settings.SoundFile;
+        _planRetentionMonths = Math.Clamp(settings.PlanRetentionMonths,
+            MinPlanRetentionMonths, MaxPlanRetentionMonths);
+        PlanRetentionMonthsText = _planRetentionMonths.ToString();
         SelectedDate = PlanToday;
         SyncTaskTypeFlags();
         CurrentTask.PropertyChanged += OnCurrentTaskPropertyChanged;

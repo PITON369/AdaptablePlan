@@ -242,6 +242,9 @@ public static class Strings
         ["PlansForYear"] = ("Plans for the year", "Планы на год"),
         ["PlanMonthName"] = ("Month plan - {0}", "План месяца {0}"),
         ["PlanYearName"] = ("Year plan - {0}", "План года {0}"),
+        ["PlanRetentionLabel"] = ("Delete old plans after", "Удалять старые планы через"),
+        ["MonthsShortUnit"] = ("months", "мес."),
+        ["CleanupOldPlans"] = ("Clean old plans", "Очистить старые планы"),
 
         // Оверлей времени
         ["TimeIsUp"] = ("Time is up!", "Время вышло!"),

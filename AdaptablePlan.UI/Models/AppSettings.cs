@@ -58,6 +58,9 @@ public class AppSettings
     // Токен сессии HTTP-API (режим DbType.Api) для авто-входа.
     public string ApiToken { get; set; } = string.Empty;
 
+    // Через сколько месяцев удалять планы на прошедшие даты (1..12).
+    public int PlanRetentionMonths { get; set; } = 6;
+
     public ThemeVariant ToThemeVariant() => Theme switch
     {
         "Light" => ThemeVariant.Light,

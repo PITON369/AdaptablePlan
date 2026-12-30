@@ -29,8 +29,8 @@ public class PlanPage : IOwnedEntity
     public List<PlanEntry> Articles { get; set; } = new();
     public List<PlanEntry> Courses { get; set; } = new();
     public List<PlanEntry> Events { get; set; } = new();
-    public List<PlanWeek> Weeks { get; set; } = new();
     public List<PlanMonthCell> Months { get; set; } = new();
+    public List<PlanDateCell> DayPlans { get; set; } = new();
 }
 
 [BsonIgnoreExtraElements]
@@ -54,18 +54,12 @@ public class PlanSphere
     public List<PlanEntry> Items { get; set; } = new();
 }
 
-// Неделя сетки (1..4) с ячейками по дням Пн..Вс.
+// План на конкретную дату (сетка дней месяца): привязан к дате, а не
+// к ячейке недели, поэтому не перескакивает на соседние месяцы.
 [BsonIgnoreExtraElements]
-public class PlanWeek
+public class PlanDateCell
 {
-    public int Number { get; set; }
-    public List<PlanDayCell> Days { get; set; } = new();
-}
-
-[BsonIgnoreExtraElements]
-public class PlanDayCell
-{
-    public int DayIndex { get; set; }
+    public DateTime Date { get; set; }
     public List<PlanEntry> Items { get; set; } = new();
 }
 

@@ -1,9 +1,10 @@
 using AdaptablePlan.Core.Data;
 using AdaptablePlan.Core.Models;
 using AdaptablePlan.UI.Localization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 
@@ -13,8 +14,31 @@ namespace AdaptablePlan.UI.ViewModels;
 // показываются сразу в режимах Month и Year.
 public partial class MainWindowViewModel
 {
+    public const int MinPlanRetentionMonths = 1;
+    public const int MaxPlanRetentionMonths = 12;
+
     public PlanPageViewModel? MonthPlan { get; private set; }
     public PlanPageViewModel? YearPlan { get; private set; }
+
+    // "Через сколько месяцев удалять старые планы" - строкой: разбор только
+    // через TryParse, иначе привязка TextBox к числу падает на мусоре.
+    [ObservableProperty]
+    private string _planRetentionMonthsText = "6";
+
+    private int _planRetentionMonths = 6;
+
+    public int PlanRetentionMonths => _planRetentionMonths;
+
+    partial void OnPlanRetentionMonthsTextChanged(string value)
+    {
+        if (!int.TryParse(value, out var months))
+            return;
+        months = Math.Clamp(months, MinPlanRetentionMonths, MaxPlanRetentionMonths);
+        if (months == _planRetentionMonths)
+            return;
+        _planRetentionMonths = months;
+        SaveAppearance();
+    }
 
     public PlanPageViewModel? CurrentPlan
         => Mode == ScheduleMode.Month ? MonthPlan : YearPlan;
@@ -50,6 +74,7 @@ public partial class MainWindowViewModel
 
     private void RebuildMonthPlanGrid()
     {
+        RemoveOldPlans();
         var monthList = new List<PlanMonthWeekViewModel>();
         var plan = MonthPlan;
         if (plan != null)
@@ -62,7 +87,6 @@ public partial class MainWindowViewModel
             var gridStart = first.AddDays(-offset);
             for (var w = 1; w <= weekCount; w++)
             {
-                var modelWeek = EnsureWeek(plan.Model, w);
                 var days = new List<PlanMonthDayViewModel>();
                 for (var i = 0; i < 7; i++)
                 {
@@ -72,13 +96,8 @@ public partial class MainWindowViewModel
                         days.Add(new PlanMonthDayViewModel(null, null, null));
                         continue;
                     }
-                    var cell = modelWeek.Days.FirstOrDefault(c => c.DayIndex == i);
-                    if (cell == null)
-                    {
-                        cell = new PlanDayCell { DayIndex = i };
-                        modelWeek.Days.Add(cell);
-                    }
-                    days.Add(new PlanMonthDayViewModel(date, cell, plan));
+                    var cell = plan.Model.DayPlans.FirstOrDefault(c => c.Date.Date == date);
+                    days.Add(new PlanMonthDayViewModel(date, cell ?? new PlanDateCell { Date = date }, plan));
                 }
                 monthList.Add(new PlanMonthWeekViewModel(w, days));
             }
@@ -87,20 +106,27 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(PlanWeeks));
     }
 
-    // Недостающие недели сетки (5-я, 6-я в длинных месяцах) дозаводятся
-    // в модели; сохранятся вместе со страницей при первой правке данных.
-    private static PlanWeek EnsureWeek(PlanPage model, int number)
+    private static int MonthIndex(DateTime date) => date.Year * 12 + date.Month - 1;
+
+    // Планы на даты старше указанного числа месяцев (текущий месяц и более
+    // свежие остаются); удаляются при смене месяца и по кнопке.
+    private bool RemoveOldPlans()
     {
-        var week = model.Weeks.FirstOrDefault(w => w.Number == number);
-        if (week != null)
-            return week;
-        week = new PlanWeek
-        {
-            Number = number,
-            Days = Enumerable.Range(0, 7).Select(i => new PlanDayCell { DayIndex = i }).ToList(),
-        };
-        model.Weeks.Add(week);
-        return week;
+        var plan = MonthPlan;
+        if (plan == null)
+            return false;
+        var limit = MonthIndex(PlanToday) - _planRetentionMonths;
+        if (plan.Model.DayPlans.RemoveAll(c => MonthIndex(c.Date) <= limit) == 0)
+            return false;
+        SavePlanPage(plan);
+        return true;
+    }
+
+    [RelayCommand]
+    private void CleanupOldPlans()
+    {
+        if (RemoveOldPlans() && Mode == ScheduleMode.Month)
+            RebuildMonthPlanGrid();
     }
 
     private void LoadPlanPages(IAdaptablePlanDb db)
@@ -136,6 +162,7 @@ public partial class MainWindowViewModel
 
     private void SavePlanPage(PlanPageViewModel page)
     {
+        page.Model.DayPlans.RemoveAll(c => c.Items.Count == 0);
         _db?.PlanPages.UpdateAsync(page.Model).GetAwaiter().GetResult();
     }
 
@@ -156,12 +183,5 @@ public partial class MainWindowViewModel
                 }
                 .Select(t => new PlanSphere { Id = Guid.NewGuid(), LocKey = t.LocKey, Name = t.Name })
                 .ToList(),
-            Weeks = Enumerable.Range(1, 4).Select(n => new PlanWeek
-            {
-                Number = n,
-                Days = Enumerable.Range(0, 7)
-                    .Select(d => new PlanDayCell { DayIndex = d })
-                    .ToList(),
-            }).ToList(),
         }).ToList();
 }
